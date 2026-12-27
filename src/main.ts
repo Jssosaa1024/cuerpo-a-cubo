@@ -1,330 +1,190 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import './ui/estilo.css';
-import { dispone } from './escena/disposicion.ts';
-import { COLORES_PIEZAS, Estudio, LADO } from './escena/estudio.ts';
-import { GIROS, volumen6, type V3 } from './geo/entero.ts';
-import { fraccionEn, guardaMarca, leeMarca, type Marca } from './juego/marcas.ts';
-import { piezaQueSobra } from './juego/pista.ts';
+import './ui/taller.css';
 import { sonido } from './juego/sonido.ts';
-import { TransporteLocal } from './red/protocolo.ts';
-import { Sesion } from './red/sesion.ts';
-import { EnsambleEstado } from './retos/ensamble/logica.ts';
-import { NIVELES } from './retos/ensamble/niveles.ts';
-import { VOLUMEN } from './retos/ensamble/piezas.ts';
-import { resuelve } from './retos/ensamble/solucionador.ts';
-import { VistaEnsamble } from './retos/ensamble/vista.ts';
+import { fichaDoble } from './retos/cubitos/doble.ts';
+import { fichaSombras } from './retos/cubitos/tres-sombras.ts';
+import { fichaEnsamble } from './retos/ensamble/reto.ts';
+import { fichaSombra } from './retos/sombra/reto.ts';
+import { Consola } from './taller/consola.ts';
+import { Gestos } from './taller/gestos.ts';
+import { Mesa } from './taller/mesa.ts';
+import { Historia, vibra, type Contexto, type FichaReto, type RetoVivo } from './taller/reto.ts';
 
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-type Fase = 'portada' | 'conteo' | 'juego' | 'fin';
-const PENA = 20_000;
-const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-// ---------- Escena ----------
+const FICHAS: FichaReto[] = [fichaEnsamble, fichaSombra, fichaDoble, fichaSombras];
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const lienzo = $<HTMLCanvasElement>('lienzo');
-let renderer: THREE.WebGLRenderer;
-try {
-  renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
-} catch (e) {
-  $('bajada').textContent = 'Este navegador no pudo abrir gráficos 3D. Prueba con otro navegador o activa la aceleración por hardware.';
-  $('jugar').hidden = true;
-  throw e;
-}
-let calidad = Math.min(devicePixelRatio, 2);
-renderer.setPixelRatio(calidad);
-const estudio = new Estudio(renderer);
+const renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setClearColor(0, 0);
+const mesa = new Mesa(renderer);
 
-// ---------- Estado de la partida ----------
-let fase: Fase = 'portada';
-let nivel = 0;
-let estado: EnsambleEstado;
-let vista: VistaEnsamble;
-let inicio = 0, pena = 0, total = 0, tiempoFin = 0;
-let hitos: Marca['hitos'] = [];
-let marca: Marca | null = null;
-let avance = 0;
-let aprendido = 0; // 0: tocar, 1: girar, 2: meter, 3: ya sabe
-let jugada = 0; // invalida conteos viejos
+let ficha: FichaReto | null = null, version = 0, reto: RetoVivo | null = null, historia = new Historia(''), inicial = '';
+let segundos = 0, terminado = false, espera = 0, enPausa = false, alerta = false;
+const consola = new Consola($('mandos'), () => reto);
+new Gestos(lienzo, mesa, () => (terminado ? null : reto));
 
-const pasa = (f: Fase) => {
-  fase = f; document.body.dataset.fase = f;
-  if (f === 'fin') altoHoja = $('resultado').offsetHeight || 400;
+/* Marcas guardadas en este aparato */
+const CLAVE = 'taller-marcas'; type Marcas = Record<string, number>;
+const lee = (k: string): Marcas => { try { return JSON.parse(localStorage.getItem(k) ?? '{}') as Marcas; } catch { return {}; } };
+const escribe = (k: string, v: Marcas) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin guardar */ } };
+
+const ctx: Contexto = {
+  mesa,
+  jugada() {
+    if (!reto || terminado) return;
+    const nueva = historia.guarda(reto.foto());
+    if (reto.completo()) { termina(); return; }
+    if (nueva) sonido.encaja();
+    pinta();
+  },
+  refresca() { pinta(); },
 };
-const ms = () => (fase === 'juego' ? performance.now() - inicio + pena : tiempoFin);
-const reloj = (t: number) => `${Math.floor(t / 60000)}:${String(Math.floor(t / 1000) % 60).padStart(2, '0')}`;
-const fraccion = (f: number) => (['0', '1/6', '1/3', '1/2', '2/3', '5/6', '1'][Math.round(f * 6)] ?? '');
+function pinta() {
+  if (!reto) return;
+  consola.pinta();
+  if (terminado) { for (const b of ['deshacer', 'rehacer']) ($(b) as HTMLButtonElement).disabled = true; return; }
+  const m = reto.mensaje(), p = $('mensaje');
+  if (p.textContent !== m.texto) p.textContent = m.texto;
+  p.classList.toggle('alerta', !!m.alerta);
+  if (m.alerta && !alerta) sonido.choca();
+  alerta = !!m.alerta;
+  ($('deshacer') as HTMLButtonElement).disabled = !historia.puedeDeshacer; ($('rehacer') as HTMLButtonElement).disabled = !historia.puedeRehacer;
+}
+const reloj = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-function monta(i: number, semilla: number) {
-  vista?.quita();
-  nivel = i;
-  estado = new EnsambleEstado(NIVELES[i]!.bandeja, NIVELES[i]!.objetivo, semilla);
-  encuadra();
-  vista = new VistaEnsamble(estudio, estado);
-}
-function encuadra() {
-  const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h, false);
-  corrido = conHoja() ? 1 : 0;
-  acomoda();
-}
-/** 0: el cubo en su sitio de juego. 1: corrido para dejarle lugar a la tarjeta. */
-let corrido = 0;
-let altoHoja = 290; // se mide al mostrar cada tarjeta
-const conHoja = () => fase === 'portada' || fase === 'fin';
+/* Distribución: con la pantalla vertical la consola va abajo; con la horizontal, a la derecha. */
+const alto = (id: string, si: number) => $(id).getBoundingClientRect().height || si;
 function acomoda() {
-  const w = innerWidth, h = innerHeight, n = estado.piezas.length;
-  const a = dispone(w, h, n), b = dispone(w, h, n, altoHoja), k = corrido * corrido * (3 - 2 * corrido);
-  const m = (x: number, y: number) => x + (y - x) * k;
-  a.cubo = { x: m(a.cubo.x, b.cubo.x), y: m(a.cubo.y, b.cubo.y), lado: m(a.cubo.lado, b.cubo.lado) };
-  estudio.encuadra(a);
-  $('conteo').style.left = `${a.cubo.x}px`; $('conteo').style.top = `${a.cubo.y}px`;
-}
-
-// ---------- Multijugador (opcional: ?sala=nombre&yo=Ana) ----------
-const url = new URLSearchParams(location.search);
-const sala = url.get('sala');
-const sesion = sala
-  ? new Sesion(new TransporteLocal(sala), crypto.randomUUID(), (url.get('yo') ?? 'Jugador').slice(0, 16), {
-      inicio: (n, s) => { if (n === 0) total = 0; void arranca(n, s); },
-      cambio: () => { pintaSala(); pintaBarras(); },
-      termino: (r) => { if (fase === 'juego') di(`${r.nombre} terminó en ${reloj(r.ms!)}. Te falta poco.`); },
-    })
-  : null;
-if (sesion) addEventListener('pagehide', () => sesion.cierra());
-
-function pintaSala() {
-  if (!sesion) return;
-  $('sala').hidden = false;
-  $('sala').replaceChildren(...[sesion.nombre + ' (tú)', ...[...sesion.rivales.values()].map((r) => r.nombre)].map((n) => {
-    const li = document.createElement('li'); li.textContent = n; return li;
-  }));
-}
-function pintaBarras() {
-  const filas: [string, number, string][] = [['Tú', avance, 'var(--coral)']];
-  if (sesion) for (const r of [...sesion.rivales.values()].slice(0, 4)) filas.push([r.nombre, r.fraccion, 'var(--cielo)']);
-  else if (marca) filas.push(['Tu marca', fraccionEn(marca, ms()), 'var(--cielo)']);
-  const caja = $('barras');
-  while (caja.children.length < filas.length) {
-    const d = document.createElement('div'); d.className = 'barra'; d.append(document.createElement('b'), document.createElement('i')); caja.append(d);
+  const w = innerWidth, h = innerHeight, ancha = w > h * 1.05, n = reto?.enBandeja ?? 0;
+  document.body.dataset.forma = ancha ? 'ancha' : 'alta';
+  if (!reto) { mesa.mide(w, h, { x: 0, y: 0, ancho: w, alto: h }); return; }
+  const arriba = $('mensaje').getBoundingClientRect().bottom || 110, cons = $('consola').getBoundingClientRect(), b = $('bandeja');
+  const libre = ancha ? { x: 8, y: arriba + 4, ancho: (cons.left || w - 240) - 16, alto: h - arriba - 12 } : { x: 0, y: arriba + 4, ancho: w, alto: h - (cons.height || 180) - arriba - 10 };
+  b.hidden = !n; mesa.celdas = [];
+  if (n) {
+    const cols = ancha ? (n > 4 ? 2 : 1) : Math.min(n, 4), filas = Math.ceil(n / cols), m = 8;
+    const c = ancha ? Math.min(112, (libre.alto - m * 2) / filas, (libre.ancho * 0.4) / cols) : Math.min(86, (w - 24) / cols, (libre.alto * 0.42) / filas);
+    const aw = c * cols + m * 2, ah = c * filas + m * 2, x = ancha ? 10 : (w - aw) / 2, y = ancha ? libre.y + (libre.alto - ah) / 2 : libre.y + libre.alto - ah;
+    for (let i = 0; i < n; i++) mesa.celdas.push({ x: x + m + c * ((i % cols) + 0.5), y: y + m + c * (Math.floor(i / cols) + 0.5) });
+    mesa.celda = c; Object.assign(b.style, { left: `${x}px`, top: `${y}px`, width: `${aw}px`, height: `${ah}px` });
+    if (ancha) { libre.x = x + aw + 6; libre.ancho -= aw + 8; } else libre.alto -= ah + 4;
   }
-  while (caja.children.length > filas.length) caja.lastElementChild!.remove();
-  filas.forEach(([n, f, c], i) => {
-    const [b, barra] = caja.children[i]!.children as unknown as [HTMLElement, HTMLElement];
-    if (b.textContent !== n) b.textContent = n;
-    barra.style.setProperty('--v', `${f * 100}%`); barra.style.setProperty('--c', c);
-  });
+  mesa.mide(w, h, libre);
 }
 
-// ---------- Flujo ----------
-const espera = (t: number) => new Promise((r) => setTimeout(r, t));
-function pide(i: number) {
-  sonido.despierta();
-  const semilla = Math.floor(Math.random() * 2 ** 31);
-  if (i === 0) total = 0;
-  if (sesion) sesion.inicia(i, semilla); else void arranca(i, semilla);
-}
-async function arranca(i: number, semilla: number) {
-  const esta = ++jugada, n = NIVELES[i]!;
-  monta(i, semilla);
-  marca = sesion ? null : leeMarca(n.id);
-  avance = 0; pena = 0; hitos = []; tiempoFin = 0;
-  $('ronda').textContent = `Prueba ${i + 1} de ${NIVELES.length}`;
-  $('tiempo').textContent = '0:00';
-  $<HTMLButtonElement>('pista').disabled = false;
-  pasa('conteo'); pintaBarras(); pintaMandos();
-  for (const c of ['3', '2', '1']) {
-    const s = document.createElement('span'); s.textContent = c;
-    $('conteo').replaceChildren(s); sonido.conteo(false);
-    await espera(quieto ? 500 : 800);
-    if (esta !== jugada) return;
-  }
-  $('conteo').replaceChildren(); sonido.conteo(true);
-  inicio = performance.now();
-  pasa('juego'); guia();
+function cierraReto() { if (reto) { mesa.escena.remove(reto.grupo); reto.quita(); reto = null; } consola.limpia(); $('etiquetas').replaceChildren(); $('bandeja').hidden = true; }
+function abre(f: FichaReto, v: number) {
+  cierraReto(); ficha = f; version = v; segundos = 0; terminado = false; espera = 0; alerta = false;
+  document.body.dataset.vista = 'reto'; $('final').hidden = true; $('menu').inert = true;
+  $('nombre').textContent = f.nombre; $('version').textContent = f.versiones[v]!; $('tiempo').textContent = '0:00';
+  reto = f.crea(ctx, v); mesa.escena.add(reto.grupo); mesa.sombras(f.id !== 'sombra');
+  inicial = reto.foto(); historia = new Historia(inicial);
+  pinta(); acomoda(); mesa.encuadra(reto.caja, reto.mirada); acomoda(); mesa.actualiza(0, true);
+  const vistas = lee('taller-ayuda'); if (!vistas[f.id]) { vistas[f.id] = 1; escribe('taller-ayuda', vistas); ayuda(true); }
 }
 function termina() {
-  tiempoFin = Math.round(ms());
-  jugada++;
-  const n = NIVELES[nivel]!, colocacion = estado.colocacion();
-  sesion?.termina(tiempoFin, colocacion);
-  total += tiempoFin;
-  hitos.push({ ms: tiempoFin, fraccion: 1 });
-  const previa = marca, record = !sesion && guardaMarca(n.id, { ms: tiempoFin, hitos });
-  vista.celebra(); if (!quieto) estudio.fiesta(); sonido.triunfo();
-  const puestas = estado.piezas.filter((p) => p.puesta), V = volumen6(n.objetivo);
-  $('suma').replaceChildren(...puestas.map((p) => {
-    const s = document.createElement('span'), f = VOLUMEN[p.tipo] / V;
-    s.style.setProperty('--p', String(VOLUMEN[p.tipo])); s.style.setProperty('--c', COLORES_PIEZAS[p.id % COLORES_PIEZAS.length]!);
-    s.textContent = fraccion(f); return s;
-  }));
-  const estrellas = n.tiempos.filter((t) => tiempoFin <= t * 1000).length;
-  $('estrellas').innerHTML = [0, 1, 2].map((k) => `<svg viewBox="0 0 24 24" class="${k < estrellas ? 'si' : ''}"><path d="m12 2 3 6.6 7 .8-5.200 4.800 1.400 7.100L12 17.700 5.800 21.300l1.400-7.100L2 9.400l7-.8z"/></svg>`).join('');
-  $('estrellas').setAttribute('aria-label', `${estrellas} de 3 estrellas`);
-  $('res-titulo').textContent = n.nombre;
-  $('res-tiempo').textContent = reloj(tiempoFin);
-  $('res-marca').textContent = sesion
-    ? `Llevas ${sesion.puntos} puntos`
-    : !previa ? 'Ya tienes una marca por superar.' : record ? `Nueva marca. Antes: ${reloj(previa.ms)}` : `Tu marca sigue en ${reloj(previa.ms)}`;
-  $('res-idea').textContent = n.idea;
-  $('sigue').textContent = nivel + 1 < NIVELES.length ? 'Siguiente prueba' : `Total ${reloj(total)}. Jugar otra vez`;
-  $('conteo').replaceChildren();
-  setTimeout(() => pasa('fin'), quieto ? 300 : 1300);
+  if (!reto || !ficha) return;
+  terminado = true; espera = 1.5; reto.celebra(); pinta(); $('mensaje').textContent = '¡Quedó armado!'; $('mensaje').classList.remove('alerta');
+  sonido.triunfo(); vibra(60);
+  const c = reto.cierre(), m = lee(CLAVE), k = `${ficha.id}/${version}`; m[k] = Math.max(m[k] ?? 0, c.estrellas); escribe(CLAVE, m);
+  $('final-estrellas').innerHTML = estrellas(c.estrellas); $('final-estrellas').setAttribute('aria-label', `${c.estrellas} de 3 estrellas`);
+  $('final-tiempo').textContent = reloj(segundos); $('final-dato').textContent = c.dato; $('final-idea').textContent = ficha.idea(version);
+  $('sigue').textContent = version + 1 < ficha.versiones.length ? 'Siguiente versión' : 'Siguiente puzzle';
 }
+const estrellas = (n: number) => [1, 2, 3].map((i) => `<svg class="${i <= n ? 'si' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.5 2.9 6.2 6.700.8-5 4.6 1.4 6.700-6-3.4-6 3.4 1.4-6.700-5-4.6 6.700-.8z"/></svg>`).join('');
 
-// ---------- Jugadas ----------
-function di(t: string, alerta = false) { const c = $('consigna'); c.textContent = t; c.classList.toggle('alerta', alerta); }
-function guia() {
-  const r = estado.estado();
-  if (r.choca.size) return di('Esas piezas se atraviesan. Gira una o sácala.', true);
-  if (aprendido === 0) return di('Toca una pieza de la repisa para escogerla.');
-  if (aprendido === 1) return di('Gírala con las flechas. Arrastra el fondo para mirar alrededor.');
-  if (aprendido === 2) return di('Arrástrala hasta el cubo.');
-  di(r.avance > 0 ? `Llevas ${fraccion(r.avance)} del cubo.` : NIVELES[nivel]!.consigna);
+/* Menú y dirección: cada versión tiene su propia dirección, y así el botón Atrás del celular vuelve al menú. */
+function menu() { cierraReto(); ficha = null; document.body.dataset.vista = 'menu'; $('final').hidden = true; $('menu').inert = false; pintaMenu(); acomoda(); }
+function pintaMenu() {
+  const m = lee(CLAVE);
+  for (const f of FICHAS) f.versiones.forEach((_, v) => { const b = $(`v-${f.id}-${v}`), n = m[`${f.id}/${v}`] ?? 0; b.querySelector('span')!.innerHTML = estrellas(n); b.classList.toggle('hecho', n > 0); });
 }
-function pintaMandos() {
-  const p = vista.elegida === null ? null : estado.piezas[vista.elegida]!;
-  $('consola').classList.toggle('apagada', !p);
-  $('muestra').style.background = p ? COLORES_PIEZAS[p.id % COLORES_PIEZAS.length]! : '';
-  const b = $<HTMLButtonElement>('meter');
-  b.disabled = !p; b.textContent = !p ? 'Toca una pieza' : p.puesta ? 'Sacar del cubo' : 'Meter al cubo';
-}
-function escoge(id: number | null) {
-  if (id !== vista.elegida && id !== null) sonido.toma();
-  vista.elegida = id;
-  if (id !== null && aprendido === 0) aprendido = 1;
-  pintaMandos(); guia();
-}
-/** Después de cada cambio: ¿choca?, ¿avanzó?, ¿ya quedó? */
-function revisa(suelta = true) {
-  const r = estado.estado();
-  vista.marcaChoques(r.choca);
-  if (r.avance !== avance) {
-    avance = r.avance; hitos.push({ ms: Math.round(ms()), fraccion: avance });
-    if (!r.completo) sesion?.avanza(avance, Math.round(ms()));
-    pintaBarras();
+function haceMenu() {
+  for (const f of FICHAS) {
+    const li = document.createElement('li');
+    li.innerHTML = `<div class="foto"><canvas id="foto-${f.id}"></canvas></div><div class="dice"><h2></h2><p></p><p class="aprende"><b></b> </p></div><div class="versiones"></div>`;
+    li.querySelector('h2')!.textContent = f.nombre; li.querySelector('p')!.textContent = f.que;
+    const a = li.querySelector('.aprende')!; a.querySelector('b')!.textContent = f.tema + '.'; a.append(f.objetivo);
+    f.versiones.forEach((nombre, v) => { const x = document.createElement('a'); x.href = `#${f.id}/${v + 1}`; x.id = `v-${f.id}-${v}`; x.innerHTML = '<b></b><span></span>'; x.querySelector('b')!.textContent = String(v + 1); x.title = nombre; x.setAttribute('aria-label', `${f.nombre}, versión ${v + 1}: ${nombre}`); li.querySelector('.versiones')!.append(x); });
+    $('retos').append(li);
   }
-  if (suelta && r.completo && fase === 'juego') return termina();
-  if (suelta) guia();
 }
-function pon(id: number, dentro: boolean) {
-  estado.pon(id, dentro);
-  if (dentro) aprendido = 3;
-  revisa();
-  if (fase !== 'juego' || tiempoFin) return;
-  if (estado.estado().choca.has(id)) sonido.choca(); else sonido.encaja();
-  pintaMandos();
-}
-function gira(cual: string) {
-  if (fase !== 'juego' || tiempoFin || vista.elegida === null) return;
-  const e = vista.ejesDePantalla(), no = (v: V3): V3 => [-v[0], -v[1], -v[2]];
-  const eje = { derecha: e.arriba, izquierda: no(e.arriba), arriba: no(e.derecha), abajo: e.derecha, izqRueda: e.frente, derRueda: no(e.frente) }[cual];
-  if (!eje) return;
-  estado.gira(vista.elegida, eje); sonido.giro();
-  if (aprendido === 1) aprendido = 2;
-  revisa();
-}
-$('mando').addEventListener('click', (e) => gira((e.target as Element).closest('button')?.dataset.giro ?? ''));
-$('meter').addEventListener('click', () => { if (vista.elegida !== null && fase === 'juego' && !tiempoFin) pon(vista.elegida, !estado.piezas[vista.elegida]!.puesta); });
-$('pista').addEventListener('click', () => {
-  if (fase !== 'juego' || tiempoFin) return;
-  const id = piezaQueSobra(estado, NIVELES[nivel]!, vista.retiradas);
-  if (id === null) { $<HTMLButtonElement>('pista').disabled = true; return di('Ya no sobra ninguna. Con las que quedan se arma.'); }
-  pena += PENA; estado.pon(id, false); vista.retiradas.add(id);
-  if (vista.elegida === id) vista.elegida = null;
-  pintaMandos(); revisa();
-});
-$('sonido').addEventListener('click', () => { sonido.despierta(); sonido.activo = !sonido.activo; $('sonido').setAttribute('aria-pressed', String(sonido.activo)); });
-$('jugar').addEventListener('click', () => pide(0));
-$('sigue').addEventListener('click', () => pide((nivel + 1) % NIVELES.length));
-
-// ---------- Dedo y ratón ----------
-let toque: { id: number; x: number; y: number; x0: number; y0: number; modo: 'espera' | 'orbita' | 'pieza'; pieza: number | null; tactil: boolean } | null = null;
-lienzo.addEventListener('pointerdown', (e) => {
-  if (toque || !e.isPrimary || fase !== 'juego' || tiempoFin) return;
-  lienzo.setPointerCapture(e.pointerId);
-  const x = e.clientX, y = e.clientY;
-  const enBandeja = vista.tocaBandeja(x, y), puesta = enBandeja === null ? vista.tocaPuesta(x, y) : null;
-  toque = { id: e.pointerId, x, y, x0: x, y0: y, modo: 'espera', pieza: enBandeja ?? puesta, tactil: e.pointerType === 'touch' };
-});
-lienzo.addEventListener('pointermove', (e) => {
-  if (!toque || e.pointerId !== toque.id) return;
-  const x = e.clientX, y = e.clientY;
-  if (toque.modo === 'espera' && Math.hypot(x - toque.x0, y - toque.y0) > 8) {
-    const p = toque.pieza;
-    // De la repisa se arrastra de una; dentro del cubo hay que escogerla antes, para poder girar la vista sin sacarla.
-    toque.modo = p !== null && (!estado.piezas[p]!.puesta || vista.elegida === p) ? 'pieza' : 'orbita';
-    if (toque.modo === 'pieza') escoge(p);
+/** Cada ficha del menú muestra el puzzle de verdad, a medio armar. */
+function fotografia() {
+  for (const f of FICHAS) {
+    const w = 460, h = 300, r = f.crea({ mesa, jugada() {}, refresca() {} }, 0);
+    mesa.escena.add(r.grupo); mesa.sombras(f.id !== 'sombra');
+    if (r.enBandeja) { mesa.celda = 74; mesa.celdas = Array.from({ length: r.enBandeja }, (_, i) => ({ x: i % 2 ? w - 46 : 46, y: 40 + Math.floor(i / 2) * 73 })); }
+    if (f.muestra) r.pon(f.muestra);
+    mesa.mide(w, h, r.enBandeja ? { x: 90, y: 0, ancho: w - 180, alto: h } : { x: 0, y: 0, ancho: w, alto: h }); mesa.encuadra(r.caja, r.mirada); mesa.mide(w, h, mesa.libre);
+    mesa.actualiza(0, true); for (let i = 0; i < 40; i++) r.actualiza(0.05);
+    mesa.dibuja();
+    const c = $<HTMLCanvasElement>(`foto-${f.id}`); c.width = lienzo.width; c.height = lienzo.height; c.getContext('2d')?.drawImage(lienzo, 0, 0);
+    mesa.escena.remove(r.grupo); r.quita();
   }
-  if (toque.modo === 'orbita') vista.gira((x - toque.x) * 0.009, (y - toque.y) * 0.009);
-  if (toque.modo === 'pieza') mueve(toque.pieza!, x, y - (toque.tactil ? 46 : 0));
-  toque.x = x; toque.y = y;
-});
-function mueve(id: number, x: number, y: number) {
-  const c = estudio.disp.cubo, cerca = Math.hypot(x - c.x, y - c.y) < c.lado * 0.82;
-  vista.arrastre = { id, punto: estudio.enPantalla(x, y, LADO * 1.4) };
-  if (estado.piezas[id]!.puesta !== cerca) { estado.pon(id, cerca); revisa(false); }
+  mesa.celdas = []; renderer.clear();
 }
-function suelta(e: PointerEvent) {
-  if (!toque || e.pointerId !== toque.id) return;
-  const t = toque; toque = null; vista.arrastre = null;
-  if (e.type === 'pointercancel') { if (t.modo === 'pieza') pon(t.pieza!, estado.piezas[t.pieza!]!.puesta); return; }
-  if (t.modo === 'pieza') pon(t.pieza!, estado.piezas[t.pieza!]!.puesta);
-  else if (t.modo === 'espera') escoge(t.pieza);
+function ruta() {
+  const [id, n] = location.hash.slice(1).split('/'), f = FICHAS.find((x) => x.id === id), v = Number(n) - 1;
+  if (f && f.versiones[v] !== undefined) abre(f, v); else menu();
 }
-lienzo.addEventListener('pointerup', suelta);
-lienzo.addEventListener('pointercancel', suelta);
+const va = (f: FichaReto, v: number) => { const h = `#${f.id}/${v + 1}`; if (location.hash === h) abre(f, v); else location.replace(h); };
 
+function ayuda(primera = false) {
+  if (!ficha) return; enPausa = true;
+  $('ayuda-titulo').textContent = ficha.nombre; $('ayuda-que').textContent = `${ficha.que} Se termina solo, cuando queda bien.`;
+  const tactil = matchMedia('(pointer: coarse)').matches, raton = matchMedia('(any-pointer: fine)').matches || !tactil;
+  const lista = (t: string, l: string[]) => `${raton && tactil ? `<h3>${t}</h3>` : ''}<ul>${l.map((x) => `<li>${x}</li>`).join('')}</ul>`;
+  $('ayuda-listas').innerHTML = (tactil ? lista('Con el dedo', ficha.controles.dedo) : '') + (raton ? lista('Con ratón y teclado', [...ficha.controles.raton, 'Ctrl + Z deshace. La C centra la vista.']) : '');
+  $('ayuda-cierra').textContent = primera ? 'Empezar' : 'Seguir'; $('hoja-ayuda').hidden = false; $('ayuda-cierra').focus({ preventScroll: true });
+}
+function cierraAyuda() { $('hoja-ayuda').hidden = true; enPausa = false; $('ayuda-cierra').blur(); }
+
+const mueveHistoria = (f: string | null) => { if (f !== null && reto && !terminado) { reto.pon(f); sonido.giro(); pinta(); } };
+$('deshacer').onclick = () => mueveHistoria(historia.deshace());
+$('rehacer').onclick = () => mueveHistoria(historia.rehace());
+$('reiniciar').onclick = () => { if (reto && !terminado) { reto.pon(inicial); historia.guarda(inicial); sonido.giro(); pinta(); } };
+$('centrar').onclick = () => mesa.centra();
+$('volver').onclick = $('al-menu').onclick = () => { history.replaceState(null, '', location.pathname + location.search); menu(); };
+$('ayuda').onclick = () => ayuda(); $('ayuda-cierra').onclick = cierraAyuda;
+$('hoja-ayuda').addEventListener('click', (e) => { if (e.target === e.currentTarget) cierraAyuda(); });
+$('otra').onclick = () => { if (ficha) abre(ficha, version); };
+$('sigue').onclick = () => { if (!ficha) return; if (version + 1 < ficha.versiones.length) va(ficha, version + 1); else va(FICHAS[(FICHAS.indexOf(ficha) + 1) % FICHAS.length]!, 0); };
+$('sonido').onclick = () => { sonido.activo = !sonido.activo; $('sonido').setAttribute('aria-pressed', String(sonido.activo)); };
+addEventListener('pointerdown', () => sonido.despierta(), { capture: true });
 addEventListener('keydown', (e) => {
-  if (fase !== 'juego' || tiempoFin || e.ctrlKey || e.metaKey || e.altKey) return;
-  const giros: Record<string, string> = { ArrowLeft: 'izquierda', ArrowRight: 'derecha', ArrowUp: 'arriba', ArrowDown: 'abajo', q: 'izqRueda', e: 'derRueda' };
-  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (giros[k]) { e.preventDefault(); gira(giros[k]); }
-  else if (/^[1-8]$/.test(k) && !vista.retiradas.has(+k - 1)) escoge(+k - 1);
-  else if ((k === ' ' || k === 'Enter') && !(document.activeElement instanceof HTMLButtonElement)) { e.preventDefault(); if (vista.elegida !== null) pon(vista.elegida, !estado.piezas[vista.elegida]!.puesta); }
-  else if (k === 'a') vista.gira(-0.2, 0); else if (k === 'd') vista.gira(0.2, 0);
-  else if (k === 'w') vista.gira(0, -0.2); else if (k === 's') vista.gira(0, 0.2);
+  if (!reto) return;
+  if (!$('hoja-ayuda').hidden) { if (e.key === 'Escape') cierraAyuda(); return; }
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, b = document.activeElement;
+  if (e.ctrlKey || e.metaKey) { if (k === 'z') { (e.shiftKey ? $('rehacer') : $('deshacer')).click(); e.preventDefault(); } else if (k === 'y') { $('rehacer').click(); e.preventDefault(); } return; }
+  if (e.altKey || (b instanceof HTMLButtonElement && (k === 'Enter' || k === ' ' || k === 'Tab') && b.matches(':focus-visible'))) return;
+  if (!terminado && reto.tecla?.(k, e.shiftKey)) { e.preventDefault(); return; }
+  if (k === 'c') mesa.centra(); else if (k === '?' || k === 'h') ayuda();
 });
-// Con ratón o dedo, el botón no se queda con el foco: así la barra espaciadora sigue siendo del juego.
-addEventListener('click', (e) => { if (e.detail > 0) (document.activeElement as HTMLElement | null)?.blur(); });
-addEventListener('resize', encuadra);
-// Jugando solo, el reloj se detiene si cambias de aplicación.
-let oculto = 0;
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) oculto = performance.now();
-  else if (oculto && fase === 'juego' && !sesion) inicio += performance.now() - oculto;
-});
+addEventListener('resize', acomoda); addEventListener('hashchange', ruta);
+new ResizeObserver(() => { if (reto) acomoda(); }).observe($('consola'));
 
-// ---------- Bucle ----------
-let antes = performance.now(), lentos = 0, segundo = -1;
-renderer.setAnimationLoop((t) => {
-  const dt = Math.min((t - antes) / 1000, 0.05);
-  // Si el equipo va lento, baja la nitidez antes que la fluidez.
-  lentos = t - antes > 30 && t - antes < 200 ? lentos + 1 : Math.max(0, lentos - 1);
-  if (lentos > 45 && calidad > 1) { calidad = Math.max(1, calidad - 0.5); renderer.setPixelRatio(calidad); encuadra(); lentos = 0; }
-  antes = t;
-  const meta = conHoja() ? 1 : 0;
-  if (corrido !== meta) { corrido = quieto ? meta : Math.max(0, Math.min(1, corrido + Math.sign(meta - corrido) * dt * 2)); acomoda(); }
-  vista.actualiza(dt); estudio.actualiza(dt); estudio.dibuja();
-  if (fase === 'juego' && !tiempoFin) {
-    const s = Math.floor(ms() / 1000);
-    if (s !== segundo) { segundo = s; $('tiempo').textContent = reloj(ms()); if (marca) pintaBarras(); }
-  }
-});
-
-// ---------- Portada: el cubo ya armado, dando vueltas ----------
-monta(0, 11);
-{
-  const usadas = new Set<number>();
-  for (const s of resuelve(NIVELES[0]!.bandeja, NIVELES[0]!.objetivo)[0]!) {
-    const p = estado!.piezas.find((q) => q.tipo === s.tipo && !usadas.has(q.id))!;
-    usadas.add(p.id); p.giro = GIROS[s.giro]!; p.puesta = true;
-  }
-  vista!.celebra();
-  vista!.asienta();
+/* Rótulos de medidas sobre la escena */
+const rotulos: HTMLSpanElement[] = [];
+function rotula() {
+  const e = reto?.etiquetas?.() ?? [], caja = $('etiquetas');
+  while (rotulos.length < e.length) rotulos.push(document.createElement('span'));
+  rotulos.forEach((s, i) => {
+    const x = e[i]; if (!x) { s.remove(); return; }
+    if (s.parentNode !== caja) caja.append(s);
+    if (s.textContent !== x.texto) s.textContent = x.texto; if (s.className !== (x.clase ?? '')) s.className = x.clase ?? '';
+    const p = mesa.enPixeles(x.en); s.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%)`; s.style.visibility = p.atras ? 'hidden' : '';
+  });
 }
-pintaSala();
-const cargador = new GLTFLoader(), base = import.meta.env.BASE_URL + 'modelos/';
-Promise.all([cargador.loadAsync(base + 'foco.glb'), cargador.loadAsync(base + 'camara.glb')])
-  .then(([f, c]) => estudio.utileria(f.scene, c.scene))
-  .catch((e: unknown) => console.warn('La utilería no cargó; se juega sin ella.', e))
-  .finally(() => { const b = $<HTMLButtonElement>('jugar'); b.disabled = false; b.textContent = sesion ? 'Empezar para todos' : 'Jugar'; });
+let antes = 0;
+renderer.setAnimationLoop((t) => {
+  const dt = Math.min(0.05, (t - antes) / 1000); antes = t;
+  if (!reto) return;
+  if (!terminado && !enPausa) { segundos += dt; const s = reloj(segundos); if ($('tiempo').textContent !== s) $('tiempo').textContent = s; }
+  if (espera > 0 && (espera -= dt) <= 0) $('final').hidden = false;
+  if (!enPausa) reto.actualiza(dt);
+  mesa.actualiza(dt); rotula(); mesa.dibuja();
+});
+// Para las pruebas automáticas y para mirar el estado desde la consola del navegador.
+Object.assign(window, { taller: { mesa, reto: () => reto, abre: (id: string, v: number) => abre(FICHAS.find((f) => f.id === id)!, v), FICHAS } });
+haceMenu(); try { fotografia(); } catch (e) { console.warn('Sin fotos del menú', e); }
+ruta(); void document.fonts?.ready.then(acomoda);

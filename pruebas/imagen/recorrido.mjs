@@ -8,7 +8,7 @@ const require = createRequire(process.env.GL_DIR ?? import.meta.url);
 const { JSDOM } = require('jsdom');
 const [, , salida, W = '390', H = '844'] = process.argv; const w = +W, h = +H, k = 2;
 const dist = new URL(process.env.DIST ?? '../../docs/', import.meta.url);
-const html = readFileSync(new URL('index.html', dist), 'utf8').replace(/<script type="module"[^>]*><\/script>/, '');
+const html = readFileSync(new URL('programa.html', dist), 'utf8').replace(/<script type="module"[^>]*><\/script>|<link rel="modulepreload"[^>]*>/g, '');
 const dom = new JSDOM(html, { url: 'https://prueba.test/', pretendToBeVisual: true });
 const win = dom.window;
 Object.assign(win, { innerWidth: w, innerHeight: h, devicePixelRatio: k });
@@ -26,7 +26,7 @@ globalThis.AudioContext = class { constructor() { throw new Error('sin audio'); 
 // Los modelos se leen del disco en vez de la red.
 globalThis.fetch = async (r) => { const u = String(r.url ?? r); return new Response(readFileSync(new URL('modelos/' + u.split('/').pop(), dist)), { status: 200 }); };
 globalThis.Request = class { constructor(u) { this.url = u; } };
-const js = readdirSync(new URL('assets/', dist)).find((f) => f.endsWith('.js'));
+const js = readdirSync(new URL('assets/', dist)).find((f) => f.startsWith('programa') && f.endsWith('.js'));
 await import(new URL('assets/' + js, dist));
 
 const $ = (id) => win.document.getElementById(id), espera = (t) => new Promise((r) => setTimeout(r, t));

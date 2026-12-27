@@ -1,4 +1,4 @@
-/** Ancho de la tarjeta de portada y resultado en pantalla horizontal; igual que en estilo.css. */
+/** Ancho de la tarjeta de portada y resultado en pantalla horizontal; igual que en programa.css. */
 export const anchoHoja = (ancho: number) => Math.min(400, ancho * 0.44);
 /** Dónde va cada cosa en la pantalla, en píxeles CSS. Sirve igual para celular vertical, acostado y computador. */
 export interface Disposicion {

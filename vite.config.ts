@@ -3,5 +3,5 @@ import { defineConfig } from 'vite';
 // relativas, y el index.html de la raíz solo lleva hasta allá: así abre en los dos casos.
 export default defineConfig({
   root: 'app', base: './', publicDir: '../public',
-  build: { outDir: '../docs', emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 900 },
+  build: { outDir: '../docs', emptyOutDir: true, target: 'es2022', rollupOptions: { input: ['app/index.html', 'app/programa.html'] }, chunkSizeWarningLimit: 900 },
 });
