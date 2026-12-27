@@ -32,7 +32,7 @@ h1, h2 { font: 400 22px/1.1 var(--titulo); text-wrap: balance; }
 
 #barra { position: fixed; top: calc(8px + var(--st)); left: calc(8px + var(--sl)); right: calc(8px + var(--sr)); display: flex; align-items: center; gap: 8px; pointer-events: none; }
 #barra .icono { pointer-events: auto; background: var(--tinta); }
-.titulo { flex: 1; min-width: 0; padding: 0 4px; } .titulo h2 { font-size: 17px; } .titulo p { font-size: 14px; line-height: 1.25; color: #3d5a63; font-variant-numeric: tabular-nums; }
+.titulo { flex: 1; min-width: 0; padding: 0 4px; } .titulo h2 { font-size: clamp(13px, 3.75vw, 17px); white-space: nowrap; } .titulo p { font-size: 14px; line-height: 1.25; color: #3d5a63; font-variant-numeric: tabular-nums; }
 #sonido[aria-pressed='false'] .ondas { display: none; }
 #mensaje { position: fixed; top: calc(62px + var(--st)); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(94vw, 560px); padding: 6px 13px; border-radius: 11px; background: #fffaf0; font-size: 15px; line-height: 1.25; font-weight: 600; text-align: center; text-wrap: balance; pointer-events: none; }
 #mensaje.alerta { background: var(--coral); color: #fff; }

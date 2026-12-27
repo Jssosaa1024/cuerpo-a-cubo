@@ -98,7 +98,7 @@ class Sombra implements RetoVivo {
     return false;
   }
   etiquetas() {
-    const e: { texto: string; en: THREE.Vector3; clase?: string }[] = [{ texto: `Pared a ${this.t.D}`, en: new THREE.Vector3(9.6, 0, -this.t.D), clase: 'nota' }, ...[5, 10].map((d) => ({ texto: String(d), en: new THREE.Vector3(8.5, 0, -d), clase: 'nota' }))];
+    const e: { texto: string; en: THREE.Vector3; clase?: string }[] = [...new Set([5, 10, this.t.D])].map((d) => ({ texto: String(d), en: new THREE.Vector3(8.6, 0, -d), clase: 'nota' }));
     this.t.siluetas.forEach((H, c) => {
       const i = this.ocupa(c), f = i < 0 ? null : this.figuras[i]!, s = f && sombra(f.h, f.lugar!.d, this.t.D);
       const ok = f && calza(f.h, f.lugar!.d, H, this.t.D);
