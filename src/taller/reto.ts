@@ -21,6 +21,8 @@ export interface RetoVivo {
   mirada: { yaw: number; pitch: number };
   /** Piezas que esperan en una bandeja fija de la pantalla. */
   enBandeja?: number;
+  /** El arrastre pinta casillas: hay que pasar por todas, aunque el dedo vaya rápido. */
+  trazoFino?: boolean;
   /** true si agarró algo; si no, el arrastre gira la vista. */
   abajo(p: Punto): boolean;
   mueve(p: Punto): void;

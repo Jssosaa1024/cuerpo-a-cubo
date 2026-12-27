@@ -23,7 +23,7 @@ class Sombra implements RetoVivo {
 
   constructor(ctx: Contexto, t: Teatro) {
     this.ctx = ctx; this.t = t; const D = t.D, alto = 13;
-    this.caja = new THREE.Box3(new THREE.Vector3(-7.9, 0, -D), new THREE.Vector3(7.9, 11.6, 4.4));
+    this.caja = new THREE.Box3(new THREE.Vector3(-8, -0.3, -D - 0.3), new THREE.Vector3(8, 13, 5.1));
     const mat = (c: string) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 });
     const piso = new THREE.Mesh(new THREE.BoxGeometry(16, 0.3, D + 5.4), mat('#fbf3df')); piso.position.set(0, -0.16, (5.4 - D) / 2);
     const pared = new THREE.Mesh(new THREE.BoxGeometry(16, alto, 0.3), mat('#fffaf0')); pared.position.set(0, alto / 2, -D - 0.16);
@@ -40,7 +40,7 @@ class Sombra implements RetoVivo {
       const pie = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.75, 0.34, 28), mat('#1d2742')); pie.position.set(x, 0.17, 0.1);
       const f = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 16), new THREE.MeshBasicMaterial({ color: '#8a93a8' })); f.position.set(x, 0.42, 0); this.focos.push(f);
       const haz = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#ffd45e', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
-      const w = ANCHO / 2, a = 11.8; haz.geometry.setAttribute('position', new THREE.Float32BufferAttribute([x, 0.1, 0, x - w, 0.02, -D + 0.1, x + w, 0.02, -D + 0.1, x, 0.1, 0, x - w, a, -D + 0.1, x - w, 0, -D + 0.1, x, 0.1, 0, x + w, a, -D + 0.1, x + w, 0, -D + 0.1], 3));
+      const w = ANCHO / 2; haz.geometry.setAttribute('position', new THREE.Float32BufferAttribute([x, 0.1, 0, x - w, 0.02, -D + 0.1, x + w, 0.02, -D + 0.1], 3));
       this.haces.push(haz); this.grupo.add(pie, f, haz);
     });
     this.marca = new THREE.Mesh(new THREE.PlaneGeometry(ANCHO, 0.7), new THREE.MeshBasicMaterial({ color: '#f4b52e', transparent: true, opacity: 0.85 })); this.marca.rotation.x = -Math.PI / 2; this.marca.visible = false; this.grupo.add(this.marca);
@@ -98,7 +98,7 @@ class Sombra implements RetoVivo {
     return false;
   }
   etiquetas() {
-    const e: { texto: string; en: THREE.Vector3; clase?: string }[] = [{ texto: `Pared a ${this.t.D}`, en: new THREE.Vector3(7.9, 0, -this.t.D), clase: 'nota' }];
+    const e: { texto: string; en: THREE.Vector3; clase?: string }[] = [{ texto: `Pared a ${this.t.D}`, en: new THREE.Vector3(9.6, 0, -this.t.D), clase: 'nota' }, ...[5, 10].map((d) => ({ texto: String(d), en: new THREE.Vector3(8.5, 0, -d), clase: 'nota' }))];
     this.t.siluetas.forEach((H, c) => {
       const i = this.ocupa(c), f = i < 0 ? null : this.figuras[i]!, s = f && sombra(f.h, f.lugar!.d, this.t.D);
       const ok = f && calza(f.h, f.lugar!.d, H, this.t.D);
@@ -132,7 +132,7 @@ class Sombra implements RetoVivo {
     this.luz += (brillo - this.luz) * suave(dt, 20);
     const apagada = new THREE.Color('#8a93a8'), viva = new THREE.Color('#ffcf3f');
     for (let c = 0; c < 3; c++) {
-      this.focos[c]!.material.color.copy(apagada).lerp(viva, this.luz); this.haces[c]!.material.opacity = this.luz > 0.6 ? this.luz * 0.2 : 0;
+      this.focos[c]!.material.color.copy(apagada).lerp(viva, this.luz); this.haces[c]!.material.opacity = this.luz > 0.6 ? this.luz * 0.42 : 0;
       const s = this.sombras[c]!, i = this.ocupa(c), f = this.figuras[i]; s.visible = this.prendida && !!f?.lugar;
       if (s.visible) { const H = Math.min(sombra(f!.h, f!.lugar!.d, D), 12.9), k = Math.min(1, H), v = s.scale.y || k, n = v + (H - v) * suave(dt, 9); s.scale.set(n, n, 1); s.material.opacity = 0.82; s.material.color.set(calza(f!.h, f!.lugar!.d, this.t.siluetas[c]!, D) ? '#1b7f63' : '#1d2742'); } else s.scale.set(0.2, 0.2, 1);
     }

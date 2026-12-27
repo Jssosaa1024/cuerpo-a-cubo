@@ -8,7 +8,8 @@ const cabe = (c: Celda) => c[0] >= 0 && c[0] < N && c[2] >= 0 && c[2] < N && c[1
 
 class Doble implements RetoVivo {
   grupo = new THREE.Group();
-  caja = new THREE.Box3(new THREE.Vector3(0, 0, -4.2), new THREE.Vector3(N, 5, N));
+  caja = new THREE.Box3(new THREE.Vector3(-0.3, -0.4, -4), new THREE.Vector3(N + 0.3, 3.6, N + 0.3));
+  trazoFino = true;
   mirada = { yaw: 0.42, pitch: 0.62 };
   private hechos = new Map<string, Celda>(); private cubos = new Cubos('#ffffff'); private modelo = new Cubos('#f2503b');
   private fantasma = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.02, 1.02), new THREE.MeshBasicMaterial({ color: '#2c4bd8', transparent: true, opacity: 0.4, depthWrite: false }));

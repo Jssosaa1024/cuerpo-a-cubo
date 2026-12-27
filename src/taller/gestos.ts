@@ -11,7 +11,7 @@ export class Gestos {
   private dedos = new Map<number, { x: number; y: number }>();
   private modo: 'nada' | 'espera' | 'pieza' | 'vista' | 'dos' = 'nada';
   private inicio = { x: 0, y: 0, t: 0 }; private agarro = false; private secundario = false; private seMovio = false;
-  private reloj = 0; private ultimoToque = { t: -1e9, x: 0, y: 0 };
+  private previo = { x: 0, y: 0 }; private reloj = 0; private ultimoToque = { t: -1e9, x: 0, y: 0 };
   private lienzo: HTMLElement; private mesa: Mesa; private reto: () => RetoVivo | null;
 
   constructor(lienzo: HTMLElement, mesa: Mesa, reto: () => RetoVivo | null) {
@@ -34,6 +34,7 @@ export class Gestos {
     if (this.dedos.size === 2) { this.corta(); this.modo = 'dos'; return; }
     if (this.dedos.size > 2) return;
     this.inicio = { x: e.clientX, y: e.clientY, t: performance.now() };
+    this.previo = { x: e.clientX, y: e.clientY };
     this.secundario = e.button === 2; this.seMovio = false; this.modo = 'espera';
     this.agarro = e.button === 0 && r.abajo(this.punto(e));
     if (e.button === 1) { this.modo = 'vista'; e.preventDefault(); }
@@ -64,7 +65,11 @@ export class Gestos {
       if (this.modo === 'vista') { this.mesa.gira(e.clientX - this.inicio.x, e.clientY - this.inicio.y); return; }
     }
     if (this.modo === 'vista') this.mesa.gira(dx, dy);
-    else if (this.modo === 'pieza') r.mueve(this.punto(e));
+    else if (this.modo === 'pieza') {
+      const n = r.trazoFino ? Math.min(60, Math.ceil(Math.hypot(e.clientX - this.previo.x, e.clientY - this.previo.y) / 8)) : 1, p = this.punto(e), de = this.previo;
+      for (let i = 1; i < n; i++) { const x = de.x + ((p.x - de.x) * i) / n, y = de.y + ((p.y - de.y) * i) / n; r.mueve({ ...p, x, y, rayo: this.mesa.rayo(x, y) }); }
+      r.mueve(p); this.previo = { x: p.x, y: p.y };
+    }
   }
   private separacion() { const [a, b] = [...this.dedos.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; }
 

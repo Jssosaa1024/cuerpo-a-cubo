@@ -7,6 +7,7 @@ const N = 3, LEJOS = 1.15, BAJO = -1.5;
 class TresSombras implements RetoVivo {
   grupo = new THREE.Group();
   caja = new THREE.Box3(new THREE.Vector3(-LEJOS - 0.1, BAJO, -LEJOS - 0.1), new THREE.Vector3(N + 0.4, N + 0.1, N + 0.4));
+  trazoFino = true;
   mirada = { yaw: 0.68, pitch: 0.5 };
   private hechos = new Map<string, Celda>(); private activos = new Cubos('#f2503b', 40); private otros = new Cubos('#f2503b', 40, 0.42);
   private piso = 0; private rej = rejilla(N, N, '#1d2742', 0.045); private vidrio: THREE.Mesh; private fantasma: THREE.Mesh;

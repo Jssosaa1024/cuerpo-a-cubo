@@ -99,6 +99,7 @@ function pintaMenu() {
   for (const f of FICHAS) f.versiones.forEach((_, v) => { const b = $(`v-${f.id}-${v}`), n = m[`${f.id}/${v}`] ?? 0; b.querySelector('span')!.innerHTML = estrellas(n); b.classList.toggle('hecho', n > 0); });
 }
 function haceMenu() {
+  $('retos').replaceChildren();
   for (const f of FICHAS) {
     const li = document.createElement('li');
     li.innerHTML = `<div class="foto"><canvas id="foto-${f.id}"></canvas></div><div class="dice"><h2></h2><p></p><p class="aprende"><b></b> </p></div><div class="versiones"></div>`;

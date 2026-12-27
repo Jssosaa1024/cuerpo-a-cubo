@@ -59,7 +59,7 @@ export class Mesa {
   /** Distancia a la que toda la caja cabe en la zona libre, mirando desde la posición inicial. */
   private ajustaBase() {
     const esquinas = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(i & 1 ? this.caja.max.x : this.caja.min.x, i & 2 ? this.caja.max.y : this.caja.min.y, i & 4 ? this.caja.max.z : this.caja.min.z));
-    const tan = Math.tan((this.camara.fov * Math.PI) / 360), m = 10;
+    const tan = Math.tan((this.camara.fov * Math.PI) / 360), m = Math.min(26, Math.min(this.libre.ancho, this.libre.alto) * 0.04);
     let lo = 0.1, hi = 2000;
     for (let i = 0; i < 40; i++) {
       const d = (lo + hi) / 2;
