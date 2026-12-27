@@ -78,8 +78,9 @@ class RetoRectangulo implements RetoVivo {
     if (!p.length) return { texto: c ? 'Arma un cuadrado con todas las x² y todas las barras. Cuadritos hay de sobra: usa solo los que hagan falta.' : 'Arma un rectángulo sin huecos con todas las fichas. La x cambia de largo, así que no la midas con cuadritos.' };
     if (!barras && (c ? cuantas(p, 'u') > 0 : !this.hay('u'))) return c ? { texto: esRectangulo(p) ? 'Es un rectángulo, pero no un cuadrado.' : 'Todavía hay huecos o puntas por fuera.', alerta: esRectangulo(p) } : { texto: 'Usaste todas, pero quedaron huecos o puntas por fuera. Reparte distinto las barras.', alerta: true };
     if (!c && esRectangulo(p)) return { texto: 'Por ahora es un rectángulo. Faltan fichas.' };
-    return { texto: c && !barras ? 'Ya van todas las barras. Cierra el cuadrado con cuadritos.' : `Te quedan ${barras + (c ? 0 : this.hay('u'))} ${c ? 'fichas entre x² y barras' : 'fichas'}.` };
+    return { texto: c && !barras ? 'Ya van todas las barras. Cierra el cuadrado con cuadritos.' : this.quedan(barras + (c ? 0 : this.hay('u')), c) };
   }
+  private quedan(n: number, c: boolean) { return `Te ${n === 1 ? 'queda 1 ficha' : `quedan ${n} fichas`}${c ? ' entre x² y barras' : ''}.`; }
   completo() { return !this.arrastre && listo(this.a, this.puestas); }
   cierre() { const n = this.puestas.length, m = this.movidas; return { estrellas: (m <= n + 3 ? 3 : m <= n * 2 ? 2 : 1) as 1 | 2 | 3, dato: `${m} movimientos` }; }
   celebra() { this.fin = 0; this.elegida = -1; this.tipo = null; this.sobreI = -1; }

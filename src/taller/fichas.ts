@@ -139,7 +139,7 @@ export abstract class RetoFichas implements RetoVivo {
       const v = bandeja && f.pegada ? 1 : suave(dt, a ? 45 : 16); f.pos.lerp(s.p, v); f.q.slerp(giro, bandeja && f.pegada && !vu ? 1 : suave(dt, bandeja && f.pegada ? 30 : 18)); f.escala += (escala - f.escala) * suave(dt, 18);
       if (bandeja && !f.pegada && f.pos.distanceTo(s.p) < 0.05 * m.unidad(dB) * 100) f.pegada = true; if (!bandeja) f.pegada = false;
       f.g.position.copy(f.pos); f.g.quaternion.copy(f.q); f.g.scale.setScalar(Math.max(0.001, f.escala));
-      const luz = el || a ? 0.2 : this.sobreF === i ? 0.1 : 0;
+      const luz = el || a ? 0.09 : this.sobreF === i ? 0.05 : 0;
       f.g.traverse((o) => { if (o instanceof THREE.Mesh) { o.castShadow = !bandeja; const t = o.material as THREE.MeshStandardMaterial; if (t.emissive && !o.userData.propia) { t.emissive.set('#ffffff'); t.emissiveIntensity = luz; } } });
     });
   }

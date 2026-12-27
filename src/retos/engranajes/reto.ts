@@ -60,7 +60,7 @@ class RetoEngranajes extends RetoFichas {
     return [
       { texto: `Motor: ${v(this.t.motor)}`, en: this.eje[0]!.clone().add(new THREE.Vector3(0, 1.7, 0.2)), clase: '' },
       { texto: this.fase === 'quieto' ? `Meta: ${v(this.t.aguja)}` : `Meta ${this.t.aguja} · va en ${medida(Math.round(hechas * 10) / 10)}`, en: u.clone().add(new THREE.Vector3(0, -1.7, 0.2)), clase: this.fase === 'llego' ? (mal ? 'mal' : 'bien') : 'meta' },
-      ...this.t.uniones.flatMap((x, i) => { if (x === 'correa') return []; const e = encaje(this.t, r, i), a = this.eje[i]!, b = this.eje[i + 1]!, h = a.y === b.y; return [{ texto: `suman ${x.muerde}`, en: a.clone().lerp(b, 0.5).add(new THREE.Vector3(h ? 0 : 1.1, h ? (i ? -1.15 : 1.15) : 0, 0.3)), clase: e ? 'mal' : 'nota' }]; }),
+      ...this.t.uniones.flatMap((x, i) => { if (x === 'correa') return []; const e = encaje(this.t, r, i), a = this.eje[i]!, b = this.eje[i + 1]!, h = a.y === b.y; return [{ texto: `suman ${x.muerde}`, en: a.clone().lerp(b, 0.5).add(new THREE.Vector3(h ? 0 : 1.1, h ? (i ? -1.2 : 1.25) : 0, 0.3)), clase: e ? 'mal' : '' }]; }),
     ];
   }
   mensaje() {

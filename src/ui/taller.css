@@ -26,7 +26,7 @@ h1, h2 { font: 400 22px/1.1 var(--titulo); text-wrap: balance; }
 .icono.claro { background: var(--crema); color: var(--tinta); }
 .grande { min-height: 48px; padding: 8px 20px; border-radius: 13px; background: var(--mostaza); color: var(--tinta); font-weight: 700; }
 .grande:disabled { background: var(--tinta-2); color: #b9c3dc; cursor: default; }
-.suave:disabled { opacity: .4; cursor: default; }
+#consola .suave { color: var(--tinta); } .suave:disabled { opacity: .4; cursor: default; }
 .suave { min-height: 48px; padding: 8px 16px; border-radius: 13px; background: #e9dcbc; font-weight: 600; }
 @media (hover: hover) { .grande:not(:disabled):hover { background: #ffc64d; } .icono:not(:disabled):hover { background: #41527f; } .icono.claro:not(:disabled):hover, .bola button:hover { background: #fff; } }
 .icono:active:not(:disabled), .grande:active:not(:disabled), .suave:active { transform: scale(.95); }
