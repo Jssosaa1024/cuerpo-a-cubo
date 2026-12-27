@@ -47,7 +47,7 @@ class RetoDados implements RetoVivo {
     const [a, b] = this.dados(), t = this.turno();
     return [
       { texto: 'Dado 1', en: new THREE.Vector3(3, 0, 6 + LEJOS + 0.75), clase: 'nota' }, { texto: 'Dado 2', en: new THREE.Vector3(-LEJOS - 0.45, 0.1, 4.6), clase: 'nota' },
-      ...this.p.metas.map((m, i) => { const n = cuenta(m.suceso, a, b), ok = n === m.de36; return { texto: `${this.contado && i === t ? '▸ ' : ''}${dice(m.suceso)}: ${m.de36} de 36${this.contado && !ok ? ` (salió ${n})` : ''}`, en: new THREE.Vector3(3, 2.9 - i * 0.85, -0.3), clase: this.contado ? (ok ? 'bien' : 'mal') : 'meta' }; }),
+      ...this.p.metas.map((m, i) => { const n = cuenta(m.suceso, a, b), ok = n === m.de36; return { texto: `${this.contado && i === t ? '▸ ' : ''}${dice(m.suceso)}: ${m.de36} de 36${this.contado && !ok ? ` (salió ${n})` : ''}`, en: new THREE.Vector3(3, 0.95 + (this.p.metas.length - 1 - i) * 1.02, -0.3), clase: this.contado ? (ok ? 'bien' : 'mal') : 'meta' }; }),
     ];
   }
   mensaje() {

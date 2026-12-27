@@ -12,6 +12,7 @@ import { fichaDoble } from './retos/cubitos/doble.ts';
 import { fichaSombras } from './retos/cubitos/tres-sombras.ts';
 import { fichaEnsamble } from './retos/ensamble/reto.ts';
 import { fichaSombra } from './retos/sombra/reto.ts';
+import { PROPUESTAS } from './propuestas.ts';
 import { Consola } from './taller/consola.ts';
 import { Gestos } from './taller/gestos.ts';
 import { Mesa } from './taller/mesa.ts';
@@ -65,7 +66,7 @@ function acomoda() {
   const w = innerWidth, h = innerHeight, ancha = w > h * 1.05, n = reto?.enBandeja ?? 0;
   document.body.dataset.forma = ancha ? 'ancha' : 'alta';
   if (!reto) { mesa.mide(w, h, { x: 0, y: 0, ancho: w, alto: h }); return; }
-  const arriba = $('mensaje').getBoundingClientRect().bottom || 110, cons = $('consola').getBoundingClientRect(), b = $('bandeja');
+  const arriba = Math.max($('mensaje').getBoundingClientRect().bottom || 110, $('volver').getBoundingClientRect().bottom), cons = $('consola').getBoundingClientRect(), b = $('bandeja');
   const libre = ancha ? { x: 8, y: arriba + 4, ancho: (cons.left || w - 240) - 16, alto: h - arriba - 12 } : { x: 0, y: arriba + 4, ancho: w, alto: h - (cons.height || 180) - arriba - 10 };
   b.hidden = !n; mesa.celdas = [];
   if (n) {
@@ -119,6 +120,9 @@ function haceMenu() {
     f.versiones.forEach((nombre, v) => { const x = document.createElement('a'); x.href = `#${f.id}/${v + 1}`; x.id = `v-${f.id}-${v}`; x.innerHTML = '<b></b><span></span>'; x.querySelector('b')!.textContent = String(v + 1); x.title = nombre; x.setAttribute('aria-label', `${f.nombre}, versión ${v + 1}: ${nombre}`); li.querySelector('.versiones')!.append(x); });
     $('retos').append(li);
   }
+}
+function haceIdeas() {
+  $('ideas').replaceChildren(...PROPUESTAS.map((p) => { const li = document.createElement('li'); li.innerHTML = '<h3></h3><p></p><p class="aprende"><b></b> </p>'; li.querySelector('h3')!.textContent = p.nombre; li.querySelector('p')!.textContent = p.que; const a = li.querySelector('.aprende')!; a.querySelector('b')!.textContent = `${p.tema}.`; a.append(p.error); return li; }));
 }
 /** Cada ficha del menú muestra el puzzle de verdad, a medio armar. */
 function fotografia() {
@@ -198,5 +202,5 @@ renderer.setAnimationLoop((t) => {
 });
 // Para las pruebas automáticas y para mirar el estado desde la consola del navegador.
 Object.assign(window, { taller: { mesa, reto: () => reto, abre: (id: string, v: number) => abre(FICHAS.find((f) => f.id === id)!, v), FICHAS } });
-haceMenu(); try { fotografia(); } catch (e) { console.warn('Sin fotos del menú', e); }
+haceMenu(); haceIdeas(); try { fotografia(); } catch (e) { console.warn('Sin fotos del menú', e); }
 ruta(); void document.fonts?.ready.then(acomoda);

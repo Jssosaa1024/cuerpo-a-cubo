@@ -29,7 +29,7 @@ Para sumar una versión, agrega un elemento a la lista del final de su `logica.t
 - `src/escena/`: el estudio de televisión y dónde va cada cosa según la pantalla.
 - `src/red/`: la carrera. `Sesion` no sabe qué red usa; hoy `TransporteLocal` une pestañas del mismo navegador (`?sala=prueba&yo=Ana`). Para jugar por internet falta escribir otra clase `Transporte`.
 - `blender/utileria.py`: crea el foco y la cámara de TV en Blender y los exporta a `public/modelos/`.
-- `verificacion/repertorio.ts`: comprueba por fuerza bruta que los retos propuestos tienen solución.
+- `verificacion/repertorio.ts` y `propuestas.ts`: comprueban por fuerza bruta que los retos propuestos tienen solución. Las ideas de la próxima tanda están en `src/propuestas.ts` y salen al final del menú.
 
 ### Sumar una prueba de ensamble
 
