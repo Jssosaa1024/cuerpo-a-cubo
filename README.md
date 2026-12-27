@@ -1,13 +1,25 @@
 # Cuerpo a Cubo (nombre provisional)
 
-Retos matemáticos en 3D contra el reloj. Cada prueba termina cuando la construcción queda bien hecha, sin botón de «listo».
+Puzzles matemáticos en 3D. Cada uno termina cuando queda armado, sin botón de «listo» y sin contestar preguntas.
+
+La portada (`app/index.html`) es el **taller**: un entorno sencillo para probar puzzles. El concurso de tres pruebas contra el reloj está en `app/programa.html`.
 
     npm install
     npm run dev      # para jugar en local
     npm test         # reglas, soluciones, carrera y pistas
     npm run build    # deja el sitio en docs/, de donde publica GitHub Pages
 
-## Dónde está cada cosa
+## El taller
+
+- `src/taller/reto.ts`: lo que un puzzle debe saber hacer (`RetoVivo`) y su ficha para el menú (`FichaReto`).
+- `src/taller/mesa.ts`, `gestos.ts`, `consola.ts`: cámara, dedos y ratón, y mandos. Son iguales para todos los puzzles.
+- `src/retos/ensamble/`, `sombra/`, `cubitos/`: los cuatro puzzles. En cada carpeta, `logica.ts` o `rompecabezas.ts` guarda las versiones y decide cuándo está completo; el resto es lo que se ve.
+- `pruebas/versiones.test.ts`: cada versión tiene solución, y en La sombra gigante es única.
+- `pruebas/imagen/taller.mjs`: juega todas las versiones hasta el final con toques simulados.
+
+Para sumar una versión, agrega un elemento a `ROMPECABEZAS`, `TEATROS`, `ESCULTURAS` o `SILUETAS`. Para sumar un puzzle, escribe su `FichaReto` y agrégala a `FICHAS` en `src/main.ts`.
+
+## El concurso
 
 - `src/geo/entero.ts`: geometría exacta con enteros. Decide si dos piezas se atraviesan.
 - `src/retos/ensamble/`: el reto del cubo. `niveles.ts` tiene las tres pruebas; `logica.ts` decide cuándo está completo; `solucionador.ts` encuentra todas las soluciones.
@@ -16,10 +28,9 @@ Retos matemáticos en 3D contra el reloj. Cada prueba termina cuando la construc
 - `blender/utileria.py`: crea el foco y la cámara de TV en Blender y los exporta a `public/modelos/`.
 - `verificacion/repertorio.ts`: comprueba por fuerza bruta que los retos propuestos tienen solución.
 
-## Sumar una prueba de ensamble
+### Sumar una prueba de ensamble
 
 Agrega un elemento a `NIVELES`. `npm test` falla si no tiene solución.
-Un reto de otro tipo va en su propia carpeta de `src/retos/`, con su lógica, su vista y su manera de decir «completo».
 
 ## Licencias
 
