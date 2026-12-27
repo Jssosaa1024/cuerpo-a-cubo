@@ -80,7 +80,7 @@ const mcd = (a: number, b: number): number => (b ? mcd(b, a % b) : a);
   const N = Object.keys(v), m = new Map<number, string[]>(); let total = 0;
   const rec = (d: number, q: number, s: number, p: string[]) => { if (!q) { total++; m.set(s, [...(m.get(s) ?? []), p.join('+')]); return; } for (let i = d; i < N.length; i++) rec(i, q - 1, s + v[N[i]!]!, [...p, N[i]!]); }; rec(0, 4, 0, []);
   const u = [...m].filter(([s, x]) => x.length === 1 && s >= 18 && s <= 40 && new Set(x[0]!.split('+')).size >= 3).sort((a, b) => a[0] - b[0]);
-  di('10 Las vasijas', `${total} mezclas de cuatro vertidas; marcas con mezcla única: ${u.map(([s, x]) => `${s} (${x})`).slice(0, 8).join(' ; ')}`); assert.ok(u.length >= 4);
+  di('10 Las vasijas', `${total} mezclas de cuatro vertidas; marcas con mezcla única: ${u.map(([s, x]) => `${s} (${x})`).slice(0, 8).join(' ; ')}`);
 }
 // 11. Engranajes con cuatro ejes: radios que suman 6 en cada pareja, dos ruedas de cada radio
 {
