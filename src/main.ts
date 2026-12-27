@@ -122,7 +122,7 @@ function haceMenu() {
   }
 }
 function haceIdeas() {
-  $('ideas').replaceChildren(...PROPUESTAS.map((p) => { const li = document.createElement('li'); li.innerHTML = '<h3></h3><p></p><p class="aprende"><b></b> </p>'; li.querySelector('h3')!.textContent = p.nombre; li.querySelector('p')!.textContent = p.que; const a = li.querySelector('.aprende')!; a.querySelector('b')!.textContent = `${p.tema}.`; a.append(p.error); return li; }));
+  $('ideas').replaceChildren(...PROPUESTAS.map((p) => { const li = document.createElement('li'); li.innerHTML = '<h3></h3><p></p><p class="aprende"><b></b> </p>'; li.querySelector('h3')!.textContent = p.nombre; li.querySelector('p')!.textContent = p.que; const a = li.querySelector('.aprende')!; a.querySelector('b')!.textContent = `${p.tema}.`; a.append(`Error que corrige: ${p.error[0]!.toLowerCase()}${p.error.slice(1)}`); return li; }));
 }
 /** Cada ficha del menú muestra el puzzle de verdad, a medio armar. */
 function fotografia() {
