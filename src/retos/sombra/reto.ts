@@ -149,6 +149,7 @@ class Sombra implements RetoVivo {
 export const fichaSombra: FichaReto = {
   id: 'sombra', nombre: 'La sombra gigante', que: 'Acomoda figuras frente a las lámparas para que sus sombras llenen las siluetas.',
   tema: 'Semejanza y proporción inversa', objetivo: 'Usar triángulos semejantes: la sombra crece tantas veces como la distancia de la figura cabe en la distancia a la pared.',
+  error: 'Creer que al alejar la figura una raya la sombra siempre cambia lo mismo.', companero: 'Cómo comparar la silueta con la figura para saber cuántas veces debe crecer.',
   idea: (v) => { const t = TEATROS[v]!; return `Figura y sombra forman triángulos semejantes. Si la pared está a ${t.D}, una figura a distancia d se agranda ${t.D} ÷ d veces: a la mitad de la distancia, el doble de sombra.`; },
   controles: {
     dedo: ['Arrastra una figura hasta un carril: se acomoda en la raya más cercana.', 'Con los botones − y + la mueves de a una raya.', 'Las lámparas se encienden solas cuando los tres carriles tienen figura.', 'Arrastra el fondo para girar la vista. Con dos dedos acercas.'],

@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 import './ui/taller.css';
 import { sonido } from './juego/sonido.ts';
+import { fichaDados } from './retos/dados/reto.ts';
+import { fichaDatos } from './retos/datos/reto.ts';
+import { fichaEngranajes } from './retos/engranajes/reto.ts';
+import { fichaFlorero } from './retos/florero/reto.ts';
+import { fichaMovil } from './retos/movil/reto.ts';
+import { fichaRectangulo } from './retos/rectangulo/reto.ts';
+import { fichaViga } from './retos/viga/reto.ts';
 import { fichaDoble } from './retos/cubitos/doble.ts';
 import { fichaSombras } from './retos/cubitos/tres-sombras.ts';
 import { fichaEnsamble } from './retos/ensamble/reto.ts';
@@ -10,7 +17,8 @@ import { Gestos } from './taller/gestos.ts';
 import { Mesa } from './taller/mesa.ts';
 import { Historia, vibra, type Contexto, type FichaReto, type RetoVivo } from './taller/reto.ts';
 
-const FICHAS: FichaReto[] = [fichaEnsamble, fichaSombra, fichaDoble, fichaSombras];
+const NUEVAS = [fichaRectangulo, fichaMovil, fichaFlorero, fichaDatos, fichaDados, fichaEngranajes, fichaViga];
+const FICHAS: FichaReto[] = [...NUEVAS, fichaEnsamble, fichaSombra, fichaDoble, fichaSombras];
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const lienzo = $<HTMLCanvasElement>('lienzo');
 const renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, alpha: true });
@@ -61,7 +69,7 @@ function acomoda() {
   const libre = ancha ? { x: 8, y: arriba + 4, ancho: (cons.left || w - 240) - 16, alto: h - arriba - 12 } : { x: 0, y: arriba + 4, ancho: w, alto: h - (cons.height || 180) - arriba - 10 };
   b.hidden = !n; mesa.celdas = [];
   if (n) {
-    const cols = ancha ? (n > 4 ? 2 : 1) : Math.min(n, 4), filas = Math.ceil(n / cols), m = 8;
+    const cols = ancha ? (n > 4 ? 2 : 1) : n === 5 || n === 6 ? 3 : Math.min(n, 4), filas = Math.ceil(n / cols), m = 8;
     const c = ancha ? Math.min(112, (libre.alto - m * 2) / filas, (libre.ancho * 0.4) / cols) : Math.min(86, (w - 24) / cols, (libre.alto * 0.42) / filas);
     const aw = c * cols + m * 2, ah = c * filas + m * 2, x = ancha ? 10 : (w - aw) / 2, y = ancha ? libre.y + (libre.alto - ah) / 2 : libre.y + libre.alto - ah;
     for (let i = 0; i < n; i++) mesa.celdas.push({ x: x + m + c * ((i % cols) + 0.5), y: y + m + c * (Math.floor(i / cols) + 0.5) });
@@ -102,9 +110,11 @@ function haceMenu() {
   $('retos').replaceChildren();
   for (const f of FICHAS) {
     const li = document.createElement('li');
-    li.innerHTML = `<div class="foto"><canvas id="foto-${f.id}"></canvas></div><div class="dice"><h2></h2><p></p><p class="aprende"><b></b> </p></div><div class="versiones"></div>`;
+    li.innerHTML = `<div class="foto"><canvas id="foto-${f.id}"></canvas></div><div class="dice"><h2></h2><p></p><p class="aprende"><b></b> </p><details><summary>Error que corrige y qué enseñar a un compañero</summary><p class="falla"></p><p class="ensena"></p></details></div><div class="versiones"></div>`;
     li.querySelector('h2')!.textContent = f.nombre; li.querySelector('p')!.textContent = f.que;
     const a = li.querySelector('.aprende')!; a.querySelector('b')!.textContent = f.tema + '.'; a.append(f.objetivo);
+    li.querySelector('.falla')!.textContent = f.error; li.querySelector('.ensena')!.textContent = f.companero;
+    if (NUEVAS.includes(f)) { const n = document.createElement('span'); n.className = 'nuevo'; n.textContent = 'Nuevo'; li.querySelector('.foto')!.append(n); }
     f.versiones.forEach((nombre, v) => { const x = document.createElement('a'); x.href = `#${f.id}/${v + 1}`; x.id = `v-${f.id}-${v}`; x.innerHTML = '<b></b><span></span>'; x.querySelector('b')!.textContent = String(v + 1); x.title = nombre; x.setAttribute('aria-label', `${f.nombre}, versión ${v + 1}: ${nombre}`); li.querySelector('.versiones')!.append(x); });
     $('retos').append(li);
   }

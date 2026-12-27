@@ -88,6 +88,7 @@ class TresSombras implements RetoVivo {
 export const fichaSombras: FichaReto = {
   id: 'tres-sombras', nombre: 'Tres sombras', que: 'Cuelga cubitos hasta que sus tres sombras tapen las siluetas.',
   tema: 'Vistas de un sólido', objetivo: 'Coordinar las vistas de frente, de lado y desde arriba para reconstruir un sólido.',
+  error: 'Creer que cada cuadro de la silueta necesita su propio cubito.', companero: 'Cómo un solo cubito puede tapar un cuadro en las tres paredes a la vez.',
   idea: (v) => { const m = minimo(SILUETAS[v]!.ejemplo); return `Con ${m.cubitos} cubitos hay ${m.formas.length === 1 ? 'una sola construcción' : `${m.formas.length} construcciones distintas`} que dan estas sombras. Tres vistas no siempre bastan para saber cómo es un sólido.`; },
   controles: {
     dedo: ['Escoge el piso: 1 abajo, 3 arriba.', 'Toca una casilla para poner un cubito, y tócalo otra vez para quitarlo.', 'Arrastra para poner o quitar varios.', 'Arrastra el fondo para girar la vista. Con dos dedos acercas.'],

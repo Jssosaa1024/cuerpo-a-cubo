@@ -13,11 +13,14 @@ La portada (`app/index.html`) es el **taller**: un entorno sencillo para probar 
 
 - `src/taller/reto.ts`: lo que un puzzle debe saber hacer (`RetoVivo`) y su ficha para el menú (`FichaReto`).
 - `src/taller/mesa.ts`, `gestos.ts`, `consola.ts`: cámara, dedos y ratón, y mandos. Son iguales para todos los puzzles.
-- `src/retos/ensamble/`, `sombra/`, `cubitos/`: los cuatro puzzles. En cada carpeta, `logica.ts` o `rompecabezas.ts` guarda las versiones y decide cuándo está completo; el resto es lo que se ve.
-- `pruebas/versiones.test.ts`: cada versión tiene solución, y en La sombra gigante es única.
+- `src/taller/fichas.ts`: base de los puzzles de bandeja y ranuras. Trae arrastrar, tocar y tocar, teclado, cambiar dos fichas y deshacer; cada puzzle solo dice dónde están las ranuras y qué pasa al llenarlas.
+- `src/retos/`: los once puzzles. En cada carpeta, `logica.ts` o `rompecabezas.ts` guarda las versiones y decide cuándo está completo; `reto.ts` es lo que se ve.
+  - Primera tanda: `ensamble/`, `sombra/` y `cubitos/` (La escultura al doble y Tres sombras).
+  - Segunda tanda: `rectangulo/` (factorización), `movil/` (ecuaciones), `florero/` (razón de cambio), `datos/` (media y mediana), `dados/` (probabilidad), `engranajes/` (razones) y `viga/` (Pitágoras).
+- `pruebas/versiones.test.ts` y `tanda2.test.ts`: cada versión tiene solución, y al azar se acierta menos de una vez en veinte en la segunda tanda.
 - `pruebas/imagen/taller.mjs`: juega todas las versiones hasta el final con toques simulados.
 
-Para sumar una versión, agrega un elemento a `ROMPECABEZAS`, `TEATROS`, `ESCULTURAS` o `SILUETAS`. Para sumar un puzzle, escribe su `FichaReto` y agrégala a `FICHAS` en `src/main.ts`.
+Para sumar una versión, agrega un elemento a la lista del final de su `logica.ts` (`MOVILES`, `FLOREROS`, `TRENES`…) o a `ROMPECABEZAS`. `npm test` avisa si no tiene solución. Para sumar un puzzle, escribe su `FichaReto` y agrégala a `FICHAS` en `src/main.ts`. La ficha pide el objetivo, el error común que corrige y qué puede explicar un compañero que ya lo resolvió.
 
 ## El concurso
 

@@ -65,6 +65,10 @@ export interface FichaReto {
   tema: string;
   /** Lo que debería poder hacer el jugador al terminar. */
   objetivo: string;
+  /** El error común que la construcción deja ver. */
+  error: string;
+  /** Lo que puede explicar quien ya lo resolvió. */
+  companero: string;
   /** La matemática que acaba de usar; solo se ve al terminar. */
   idea(version: number): string;
   controles: { dedo: string[]; raton: string[] };

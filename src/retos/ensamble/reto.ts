@@ -183,6 +183,7 @@ export const fichaEnsamble: FichaReto = {
   que: 'Escoge entre varias figuras las que llenan la caja y acomódalas.',
   tema: 'Volumen de la pirámide',
   objetivo: 'Explicar por qué una pirámide ocupa un tercio de su caja, aunque las tres piezas tengan formas distintas.',
+  error: 'Creer que una pirámide ocupa la mitad de su caja, como un triángulo en su rectángulo.', companero: 'Cómo mirar una esquina de la caja y buscar qué pieza tiene la punta ahí.',
   idea: (v) => ROMPECABEZAS[v]!.idea,
   controles: {
     dedo: ['Toca una pieza para escogerla.', 'Desliza sobre la bola para girarla. Un toque en la flecha gira 90°.', 'Arrástrala a la caja, o pulsa Meter.', 'Arrastra el fondo para mirar alrededor. Con dos dedos acercas.'],

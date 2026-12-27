@@ -113,6 +113,7 @@ class Doble implements RetoVivo {
 export const fichaDoble: FichaReto = {
   id: 'doble', nombre: 'La escultura al doble', que: 'Copia una escultura con el doble de largo, de alto y de ancho.',
   tema: 'Escala y volumen', objetivo: 'Prever que al duplicar las tres medidas el volumen se multiplica por ocho, no por dos.',
+  error: 'Creer que al doble de las medidas le corresponde el doble de cubitos.', companero: 'Cómo se ve cada cubito rojo convertido en un bloque de 2 × 2 × 2.',
   idea: (v) => { const n = ESCULTURAS[v]!.figura.length; return `La escultura pasó de ${n} cubitos a ${8 * n}. Al duplicar largo, alto y ancho, el volumen queda multiplicado por 2 × 2 × 2.`; },
   controles: {
     dedo: ['Pide cubitos a la bodega: cada viaje cuenta.', 'Toca el piso o la cara de un cubito para poner otro.', 'Arrastra para poner una fila completa.', 'Mantén el dedo sobre un cubito para quitarlo.', 'Con dos dedos giras la vista y acercas.'],
