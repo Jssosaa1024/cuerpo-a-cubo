@@ -1,3 +1,7 @@
 import { defineConfig } from 'vite';
-// base relativa: el mismo resultado sirve en cualquier hosting. Sale en docs/ porque de ahí publica GitHub Pages.
-export default defineConfig({ base: './', build: { outDir: 'docs', emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 900 } });
+// GitHub Pages puede publicar desde la raíz o desde docs/. El sitio compilado vive en docs/ con rutas
+// relativas, y el index.html de la raíz solo lleva hasta allá: así abre en los dos casos.
+export default defineConfig({
+  root: 'app', base: './', publicDir: '../public',
+  build: { outDir: '../docs', emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 900 },
+});
