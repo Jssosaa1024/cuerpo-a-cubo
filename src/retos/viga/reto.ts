@@ -65,7 +65,7 @@ class RetoViga extends RetoFichas {
   }
   mensaje() {
     const d = this.enRanura(2), n = d === null ? 0 : this.c2(d), m = cuadrado(this.o);
-    if (d !== null && n !== m) return { texto: n < m ? 'La viga no alcanza a llegar a la esquina de arriba.' : 'La viga se pasa de la esquina de arriba.', alerta: true };
+    if (d !== null && n !== m) { const casi = Math.abs(Math.sqrt(n) - Math.sqrt(m)) < 0.45 ? 'Por muy poco: la' : 'La'; return { texto: `${casi} viga ${n < m ? 'no alcanza a llegar a' : 'se pasa de'} la esquina de arriba.`, alerta: true }; }
     if (this.brazos()) return { texto: 'Únelas: queda una viga que va de una punta a la otra.' };
     if (this.fichas.some((f) => f.fuera)) return { texto: 'Puedes unir otra vez, o llevar la viga al cuarto.' };
     return { texto: 'Haz una viga que vaya de una bola amarilla a la otra. En la escuadra gris unes dos vigas en ángulo recto.' };

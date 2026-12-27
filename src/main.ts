@@ -115,6 +115,7 @@ function haceMenu() {
     const a = li.querySelector('.aprende')!; a.querySelector('b')!.textContent = f.tema + '.'; a.append(f.objetivo);
     li.querySelector('.falla')!.textContent = f.error; li.querySelector('.ensena')!.textContent = f.companero;
     if (NUEVAS.includes(f)) { const n = document.createElement('span'); n.className = 'nuevo'; n.textContent = 'Nuevo'; li.querySelector('.foto')!.append(n); }
+    (li.querySelector('.versiones') as HTMLElement).style.setProperty('--n', String(f.versiones.length));
     f.versiones.forEach((nombre, v) => { const x = document.createElement('a'); x.href = `#${f.id}/${v + 1}`; x.id = `v-${f.id}-${v}`; x.innerHTML = '<b></b><span></span>'; x.querySelector('b')!.textContent = String(v + 1); x.title = nombre; x.setAttribute('aria-label', `${f.nombre}, versión ${v + 1}: ${nombre}`); li.querySelector('.versiones')!.append(x); });
     $('retos').append(li);
   }

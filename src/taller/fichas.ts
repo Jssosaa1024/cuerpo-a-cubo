@@ -40,7 +40,7 @@ export abstract class RetoFichas implements RetoVivo {
   protected nueva(g: THREE.Group, radio: number) { this.fichas.push({ g, radio, lugar: null, turno: 0, pos: new THREE.Vector3(), q: new THREE.Quaternion(), escala: 0.01, pegada: false, fuera: false }); this.grupo.add(g); }
   protected en(r: number) { return this.fichas.flatMap((f, i) => (f.lugar === r ? [i] : [])).sort((a, b) => this.fichas[a]!.turno - this.fichas[b]!.turno); }
   protected enRanura(r: number): number | null { return this.en(r)[0] ?? null; }
-  protected escoge(i: number | null) { if (this.elegida !== i) { this.elegida = i; if (i !== null) vibra(); this.ctx.refresca(); } }
+  protected escoge(i: number | null) { if (this.elegida !== i && this.fin < 0) { this.elegida = i; if (i !== null) vibra(); this.ctx.refresca(); } }
   protected lleva(i: number, r: number | null) {
     const f = this.fichas[i]!; if (r !== null && !this.acepta(i, r)) return false;
     if (r !== null && this.cabe === 1) { const o = this.enRanura(r); if (o !== null && o !== i) this.fichas[o]!.lugar = f.lugar !== null && this.acepta(o, f.lugar) ? f.lugar : null; }
@@ -139,7 +139,7 @@ export abstract class RetoFichas implements RetoVivo {
       const v = bandeja && f.pegada ? 1 : suave(dt, a ? 45 : 16); f.pos.lerp(s.p, v); f.q.slerp(giro, bandeja && f.pegada && !vu ? 1 : suave(dt, bandeja && f.pegada ? 30 : 18)); f.escala += (escala - f.escala) * suave(dt, 18);
       if (bandeja && !f.pegada && f.pos.distanceTo(s.p) < 0.05 * m.unidad(dB) * 100) f.pegada = true; if (!bandeja) f.pegada = false;
       f.g.position.copy(f.pos); f.g.quaternion.copy(f.q); f.g.scale.setScalar(Math.max(0.001, f.escala));
-      const luz = el || a ? 0.09 : this.sobreF === i ? 0.05 : 0;
+      const luz = el || a ? 0.05 : this.sobreF === i ? 0.03 : 0;
       f.g.traverse((o) => { if (o instanceof THREE.Mesh) { o.castShadow = !bandeja; const t = o.material as THREE.MeshStandardMaterial; if (t.emissive && !o.userData.propia) { t.emissive.set('#ffffff'); t.emissiveIntensity = luz; } } });
     });
   }
