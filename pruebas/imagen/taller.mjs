@@ -29,6 +29,9 @@ const V = () => T.mesa.camara.position.clone(), en = (x, y, z) => T.mesa.enPixel
 const foto = async (n) => { if (!salida) return; await espera(500); const px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); const f = `${salida}/${n}-${w}`; writeFileSync(f + '.rgba', px); writeFileSync(f + '.txt', `${w} ${h}`); writeFileSync(f + '.html', win.document.body.outerHTML); };
 const L = await import('../../src/retos/cubitos/logica.ts'), S = await import('../../src/retos/sombra/logica.ts'), P = await import('../../src/retos/ensamble/rompecabezas.ts'), { GIROS, claveGiro } = await import('../../src/geo/entero.ts');
 const Mo = await import('../../src/retos/movil/logica.ts'), Da = await import('../../src/retos/datos/logica.ts'), Fl = await import('../../src/retos/florero/logica.ts'), En = await import('../../src/retos/engranajes/logica.ts'), Vi = await import('../../src/retos/viga/logica.ts'), Di = await import('../../src/retos/dados/logica.ts'), Re = await import('../../src/retos/rectangulo/logica.ts');
+const Bi = await import('../../src/retos/binomio/logica.ts'), Ra = await import('../../src/retos/rampa/logica.ts'), Ba = await import('../../src/retos/banda/logica.ts');
+/** Con TODAS=1 guarda una foto del comienzo, la mitad y el final de cada nivel. */
+const todas = !!process.env.TODAS;
 /** Lleva la ficha i de la bandeja (o de donde esté) a la ranura r. El dedo va 46 px por debajo de la ficha. */
 const aRanura = (i, r) => { const t = T.reto(), f = t.fichas[i], de = f.lugar === null ? T.mesa.celdas[i] : T.mesa.enPixeles(f.pos), a = T.mesa.enPixeles(t.ranuras()[r]); lleva(de, { x: a.x, y: a.y + 46 }); assert.equal(t.fichas[i].lugar, r, `ficha ${i} a la ranura ${r}, quedó en ${t.fichas[i].lugar}`); };
 const alerta = () => assert.ok($('mensaje').classList.contains('alerta'), `debía avisar: ${$('mensaje').textContent}`);
@@ -52,6 +55,7 @@ const resuelve = {
   },
   async sombra(v) {
     const t = S.TEATROS[v], [s] = S.soluciones(t); let n = 0;
+    if (t.oculta !== undefined) { assert.match($('etiquetas').textContent, /Mide \?/); lleva(en(-5.7 + t.oculta * 3.8, 0.4, 3), en(0, 0.4, -6)); $('deshacer').click(); }
     for (const [c, [i, d]] of s.entries()) {
       await espera(500); const x = [-5.2, 0, 5.2][c], g = T.reto().grupo, f = [-5.7 + i * 3.8, 0.4, 3];
       lleva(en(...f), en(x, 0.4, -d + (v % 2 ? 0.3 : -0.3))); if (!n++) { deshaceYRehace(); if (!v) await foto('sombra'); }
@@ -59,19 +63,19 @@ const resuelve = {
     await hasta(() => /armado|calzan/.test($('mensaje').textContent));
   },
   async doble(v) {
-    const f = L.ESCULTURAS[v].figura, meta = L.aEscala(f, 2).map(([x, y, z]) => [x + 1, y, z + 1]).sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[0] - b[0]);
+    const f = L.ESCULTURAS[v].figura, meta = L.metaDe(L.ESCULTURAS[v]).map(([x, y, z]) => [x + 1, y, z + 1]).sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[0] - b[0]);
     pica(en(3.5, 0, 3.5)); assert.match($('mensaje').textContent, /pide cubitos/);
-    for (let i = f.length; i < meta.length; i++) tecla('+'); tecla('Enter'); assert.equal(T.reto().hechos.size, 0);
+    for (let i = T.reto().pedido; i < meta.length; i++) tecla('+'); tecla('Enter'); assert.equal(T.reto().hechos.size, 0);
     // Toca desde arriba la cara superior de lo que ya hay, capa por capa.
     T.mesa.gira(0, 400); await espera(700); let k = 0;
     for (const [x, y, z] of meta) { pica(en(x + 0.5, y, z + 0.5)); assert.ok(T.reto().hechos.has(`${x},${y},${z}`), `poner ${x},${y},${z}: ${$('mensaje').textContent}`); if (++k === 9) { deshaceYRehace(); if (!v) { T.mesa.centra(); await foto('doble'); T.mesa.gira(0, 400); await espera(700); } } }
   },
   async movil(v) {
-    const m = Mo.MOVILES[v], [s] = Mo.soluciones(m), i = s.map((p) => m.pesas.indexOf(p));
+    const m = Mo.MOVILES[v], [s] = Mo.soluciones(m), g0 = Mo.libres(m), i = g0.map((g) => m.pesas.indexOf(s[g]));
     // Primero mal: las dos primeras pesas cambiadas.
     const mal = [...i]; [mal[0], mal[1]] = [mal[1], mal[0]];
-    for (const [g, p] of mal.entries()) { aRanura(p, g); if (!g) { deshaceYRehace(); if (!v) await foto('movil'); } await espera(500); }
-    noTermina(); alerta(); if (!v) await foto('movil-mal'); aRanura(i[0], 0);
+    for (const [g, p] of mal.entries()) { aRanura(p, g0[g]); if (!g) { deshaceYRehace(); if (!v) await foto('movil'); } await espera(500); }
+    noTermina(); alerta(); if (!v || todas) await foto(`movil-mal-${v + 1}`); aRanura(i[0], g0[0]);
   },
   async datos(v) {
     const m = Da.MUESTRAS[v], s = Da.soluciones(m)[0]; let n = 0;
@@ -90,9 +94,10 @@ const resuelve = {
     if (!v) { await espera(2600); await foto('engranajes'); } await hasta(() => /armado|dio/.test($('mensaje').textContent), 20000);
   },
   async viga(v) {
-    const o = Vi.OBRAS[v], [s] = Vi.soluciones(o);
+    const o = Vi.OBRAS[v], [rec] = Vi.soluciones(o), s = rec.mas;
     aRanura(s[0], 2); noTermina(); alerta(); deshaceYRehace(); let junta = s[0]; await espera(300);
     for (const i of s.slice(1)) { aRanura(junta, 0); aRanura(i, 1); await espera(500); if (!v) await foto('viga'); boton('Unir'); await espera(400); deshaceYRehace(); await espera(400); }
+    for (const i of rec.menos) { aRanura(junta, 0); aRanura(i, 1); await espera(500); if (todas) await foto(`viga-resta-${v + 1}`); boton('Restar'); await espera(400); deshaceYRehace(); await espera(400); }
     if (v === 1) { boton('Separar'); assert.ok(T.reto().fichas.every((f) => !f.fuera)); $('deshacer').click(); await espera(400); }
     aRanura(junta, 2);
   },
@@ -114,19 +119,39 @@ const resuelve = {
       const u = r.puestas.at(-1); assert.deepEqual([u.t, u.giro, [...u.x], [...u.y]], [f.t, f.giro, f.x, f.y], `ficha ${n}`); if (++n === 2) deshaceYRehace(); if (!v && n === 8) await foto('rectangulo');
     }
   },
+  async binomio(v) {
+    const o = Bi.OBRAS[v], m0 = Bi.muestras(o)[0], l = [...Bi.soluciones(o, 1).armados[0]].sort((a, b) => Bi.vale(a.p[1], m0) - Bi.vale(b.p[1], m0)); let n = 0;
+    for (const q of l) {
+      const r = T.reto(); tecla(String(q.t + 1)); for (let k = 0; k < 6 && String(r.forma(q.t)) !== String(q.m); k++) n % 2 ? boton('Girar') : pica(T.mesa.celdas[q.t]); assert.equal(String(r.forma(q.t)), String(q.m));
+      const c = T.mesa.enPixeles(r.centro(q)); noTermina(); if (n % 3 === 2) pica(c); else lleva(T.mesa.celdas[q.t], { x: c.x, y: c.y + 46 });
+      const u = r.puestas.at(-1); assert.equal(String([u.t, u.m, u.p]), String([q.t, q.m, q.p]), `bloque ${n}`); if (++n === 2) deshaceYRehace(); await espera(120); if (n === Math.min(5, l.length - 1)) await foto(`binomio-${v + 1}-medio`);
+    }
+  },
+  async rampa(v) {
+    const r = Ra.RUTAS[v], l = Ra.rampas(r).buenas[0], usadas = new Set(), ix = l.map((t) => { const i = r.tramos.findIndex((x, k) => String(x) === String(t) && !usadas.has(k)); usadas.add(i); return i; });
+    // El segundo tramo se pone primero, y el primero se mete después por delante.
+    aRanura(ix[1], 0); aRanura(ix[0], 0); assert.equal(T.reto().fichas[ix[1]].lugar, 1); deshaceYRehace();
+    for (const [k, i] of ix.entries()) { if (k < 2) continue; await espera(60); tecla('Escape'); noTermina(); if (k % 2) { pica(T.mesa.celdas[i]); pica(T.mesa.enPixeles(T.reto().ranuras()[k])); assert.equal(T.reto().fichas[i].lugar, k); } else aRanura(i, k); if (k === 3) await foto(`rampa-${v + 1}-medio`); }
+  },
+  async banda(v) {
+    const b = Ba.BANDAS[v], [s] = Ba.soluciones(b), usadas = new Set(), ix = s.map((m) => { const i = b.maquinas.findIndex((x, k) => Ba.nombre(x) === Ba.nombre(m) && !usadas.has(k)); usadas.add(i); return i; }), mal = [ix[1], ix[0], ...ix.slice(2)];
+    for (const [k, i] of mal.entries()) { aRanura(i, k); if (!k) deshaceYRehace(); await espera(60); }
+    await espera(2200); await foto(`banda-${v + 1}-corre`); await hasta(() => /Entró/.test($('mensaje').textContent), 15000); alerta(); noTermina(); await foto(`banda-${v + 1}-mal`); aRanura(ix[0], 0); await hasta(() => /armado/.test($('mensaje').textContent), 15000);
+  },
   async 'tres-sombras'(v) {
     const s = L.SILUETAS[v].ejemplo; let n = 0;
     T.mesa.gira(0, 90); await espera(600);
-    for (const p of [0, 1, 2]) { boton(`Piso ${p + 1}`); for (const [x, y, z] of s) if (y === p) { pica(en(x + 0.5, y, z + 0.5)); assert.ok(T.reto().hechos.has(`${x},${y},${z}`), `poner ${x},${y},${z}`); if (++n === 2) deshaceYRehace(); } if (!v && p === 1) await foto('tres-sombras'); }
+    for (const p of Array.from({ length: L.SILUETAS[v].n ?? 3 }, (_, i) => i)) { boton(`Piso ${p + 1}`); for (const [x, y, z] of s) if (y === p) { pica(en(x + 0.5, y, z + 0.5)); assert.ok(T.reto().hechos.has(`${x},${y},${z}`), `poner ${x},${y},${z}`); if (++n === 2) deshaceYRehace(); } if (!v && p === 1) await foto('tres-sombras'); }
   },
 };
 await espera(200); await foto('menu'); let total = 0;
 for (const f of T.FICHAS.filter((x) => !solo || x.id === solo)) for (let v = 0; v < f.versiones.length; v++) {
-  T.abre(f.id, v); await espera(60); if (!v) { assert.equal($('hoja-ayuda').hidden, false); $('ayuda-cierra').click(); } await espera(250);
-  assert.equal(win.document.body.dataset.vista, 'reto'); if (!v) await foto(f.id + '-inicio');
+  if (process.env.DESDE && v < +process.env.DESDE) continue;
+  T.abre(f.id, v); await espera(60); if (!v) { assert.equal($('hoja-ayuda').hidden, false); } assert.equal($('hoja-ayuda').hidden, !(f.novedad?.(v) || !v)); if (!$('hoja-ayuda').hidden) $('ayuda-cierra').click(); await espera(250);
+  assert.equal(win.document.body.dataset.vista, 'reto'); if (!v || todas) await foto(`${f.id}-${v + 1}-inicio`);
   await resuelve[f.id](v);
   await espera(100); assert.match($('mensaje').textContent, /armado/, `${f.id} ${v}: ${$('mensaje').textContent}`);
-  await hasta(() => !$('final').hidden); assert.equal($('final').hidden, false); assert.equal($('final-estrellas').querySelectorAll('.si').length >= 1, true); if (!v) await foto(f.id + '-final');
+  await hasta(() => !$('final').hidden); assert.equal($('final').hidden, false); assert.equal($('final-estrellas').querySelectorAll('.si').length >= 1, true); if (!v || todas) await foto(`${f.id}-${v + 1}-final`);
   console.log('ok', f.id, v + 1, $('final-dato').textContent); total++;
 }
-assert.deepEqual(errores, []); console.log(`${w}x${h}: ${total} versiones jugadas hasta el final`); process.exit(0);
+assert.deepEqual(errores, []); console.log(`${w}x${h}: ${total} niveles jugados hasta el final`); process.exit(0);

@@ -8,9 +8,9 @@
 <meta name="robots" content="noindex">
 <title>Taller de puzzles · Cuerpo a Cubo</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23f2503b' d='M16 2 29 9v14l-13 7L3 23V9z'/%3E%3Cpath fill='%23f4b52e' d='M16 2 29 9l-13 7L3 9z'/%3E%3Cpath fill='%231d2742' d='M16 16v14L3 23V9z'/%3E%3C/svg%3E">
-  <script type="module" crossorigin src="./assets/index-LTdcgr8n.js"></script>
-  <link rel="modulepreload" crossorigin href="./assets/piezas-BT3n6Acc.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-BE-tP3Fb.css">
+  <script type="module" crossorigin src="./assets/index-DGQf8F56.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/piezas-CCUYltBI.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-BOAWXF1G.css">
 </head>
 <body data-vista="menu">
 <div id="bandeja" hidden></div>
@@ -38,7 +38,7 @@
 <main id="menu">
   <div class="menu-cabeza">
     <h1>Taller de <span>puzzles</span></h1>
-    <p>Cada uno termina cuando queda armado. Escoge un puzzle y una versión: el tema es el mismo, las medidas cambian.</p>
+    <p>Cada uno termina cuando queda armado. Escoge un puzzle y un nivel. Los primeros cambian las medidas; los más difíciles piden una idea más.</p>
   </div>
   <ul id="retos"><li class="cargando">Preparando los puzzles…</li></ul>
   <section class="proximas"><h2>Ideas para la próxima tanda</h2><p>Todavía no se juegan. Cada una dice qué haces, qué enseña y el error que corrige.</p><ul id="ideas"></ul></section>
@@ -49,6 +49,7 @@
   <section class="hoja" role="dialog" aria-labelledby="ayuda-titulo">
     <h2 id="ayuda-titulo"></h2>
     <p id="ayuda-que"></p>
+    <p id="ayuda-nuevo" hidden></p>
     <div id="ayuda-listas"></div>
     <button class="grande" id="ayuda-cierra">Empezar</button>
   </section>
@@ -57,7 +58,7 @@
   <div class="final-cabeza"><h2>¡Armado!</h2><span id="final-estrellas"></span></div>
   <p class="final-datos"><strong id="final-tiempo"></strong> <span id="final-dato"></span></p>
   <p id="final-idea"></p>
-  <div class="final-botones"><button class="grande" id="sigue">Siguiente versión</button><button class="suave" id="otra">Repetir</button><button class="suave" id="al-menu">Ver puzzles</button></div>
+  <div class="final-botones"><button class="grande" id="sigue">Siguiente nivel</button><button class="suave" id="otra">Repetir</button><button class="suave" id="al-menu">Ver puzzles</button></div>
 </section>
 </body>
 </html>

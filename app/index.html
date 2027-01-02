@@ -35,7 +35,7 @@
 <main id="menu">
   <div class="menu-cabeza">
     <h1>Taller de <span>puzzles</span></h1>
-    <p>Cada uno termina cuando queda armado. Escoge un puzzle y una versión: el tema es el mismo, las medidas cambian.</p>
+    <p>Cada uno termina cuando queda armado. Escoge un puzzle y un nivel. Los primeros cambian las medidas; los más difíciles piden una idea más.</p>
   </div>
   <ul id="retos"><li class="cargando">Preparando los puzzles…</li></ul>
   <section class="proximas"><h2>Ideas para la próxima tanda</h2><p>Todavía no se juegan. Cada una dice qué haces, qué enseña y el error que corrige.</p><ul id="ideas"></ul></section>
@@ -46,6 +46,7 @@
   <section class="hoja" role="dialog" aria-labelledby="ayuda-titulo">
     <h2 id="ayuda-titulo"></h2>
     <p id="ayuda-que"></p>
+    <p id="ayuda-nuevo" hidden></p>
     <div id="ayuda-listas"></div>
     <button class="grande" id="ayuda-cierra">Empezar</button>
   </section>
@@ -54,7 +55,7 @@
   <div class="final-cabeza"><h2>¡Armado!</h2><span id="final-estrellas"></span></div>
   <p class="final-datos"><strong id="final-tiempo"></strong> <span id="final-dato"></span></p>
   <p id="final-idea"></p>
-  <div class="final-botones"><button class="grande" id="sigue">Siguiente versión</button><button class="suave" id="otra">Repetir</button><button class="suave" id="al-menu">Ver puzzles</button></div>
+  <div class="final-botones"><button class="grande" id="sigue">Siguiente nivel</button><button class="suave" id="otra">Repetir</button><button class="suave" id="al-menu">Ver puzzles</button></div>
 </section>
 <script type="module" src="../src/main.ts"></script>
 </body>

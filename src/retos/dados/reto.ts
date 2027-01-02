@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { bloque, libera, pinta, plano } from '../../taller/fichas.ts';
 import { suave, vibra, type Contexto, type FichaReto, type Mando, type Punto, type RetoVivo } from '../../taller/reto.ts';
-import { cuenta, cumple, listo, PARES, type Par, type Suceso } from './logica.ts';
+import { cumple, listo, logra, mide, PARES, type Meta, type Par, type Suceso } from './logica.ts';
 
 const TINTE = ['#f2503b', '#2c4bd8', '#f4b52e'], NOMBRE = ['Rojo', 'Azul', 'Amarillo'], PLURAL = ['rojos', 'azules', 'amarillos'], BLANCO = '#fffaf0', LEJOS = 1.35;
-const dice = (s: Suceso) => { const n = (c: number) => NOMBRE[c]!.toLowerCase(); return s.tipo === 'ambos' ? `Dos ${PLURAL[s.c]}` : s.tipo === 'alguno' ? `Al menos un ${n(s.c)}` : s.tipo === 'iguales' ? 'Del mismo color' : `Un ${n(s.a)} y un ${n(s.b)}`; };
+const dice = (s: Suceso) => { const n = (c: number) => NOMBRE[c]!.toLowerCase(); return s.tipo === 'ambos' ? `Dos ${PLURAL[s.c]}` : s.tipo === 'alguno' ? `Al menos un ${n(s.c)}` : s.tipo === 'ninguno' ? `Ningún ${n(s.c)}` : s.tipo === 'iguales' ? 'Del mismo color' : `Un ${n(s.a)} y un ${n(s.b)}`; };
+const titulo = (m: Meta) => { if (!m.si) return dice(m.suceso); const s = m.si, c = 'c' in s ? NOMBRE[s.c]!.toLowerCase() : '', d = dice(m.suceso); return `${s.tipo === 'alguno' ? `Con algún ${c}` : `Sin ${c}`}, ${d[0]!.toLowerCase()}${d.slice(1)}`; };
 type Color = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
 class RetoDados implements RetoVivo {
   grupo = new THREE.Group(); caja = new THREE.Box3(new THREE.Vector3(-LEJOS - 0.6, -0.3, -0.4), new THREE.Vector3(6.3, 3, 6 + LEJOS + 0.6)); mirada = { yaw: 0.3, pitch: 0.82 }; trazoFino = true;
@@ -47,12 +48,12 @@ class RetoDados implements RetoVivo {
     const [a, b] = this.dados(), t = this.turno();
     return [
       { texto: 'Dado 1', en: new THREE.Vector3(3, 0, 6 + LEJOS + 0.75), clase: 'nota' }, { texto: 'Dado 2', en: new THREE.Vector3(-LEJOS - 0.45, 0.1, 4.6), clase: 'nota' },
-      ...this.p.metas.map((m, i) => { const n = cuenta(m.suceso, a, b), ok = n === m.de36; return { texto: `${this.contado && i === t ? '▸ ' : ''}${dice(m.suceso)}: ${m.de36} de 36${this.contado && !ok ? ` (salió ${n})` : ''}`, en: new THREE.Vector3(3, 0.95 + (this.p.metas.length - 1 - i) * 1.02, -0.3), clase: this.contado ? (ok ? 'bien' : 'mal') : 'meta' }; }),
+      ...this.p.metas.map((m, i) => { const q = mide(m, a, b), ok = logra(m, a, b); return { texto: `${this.contado && i === t ? '▸ ' : ''}${titulo(m)}: ${m.de36} de ${m.de ?? 36}${this.contado && !ok ? ` (salió ${q.n}${m.si ? ` de ${q.de}` : ''})` : ''}`, en: new THREE.Vector3(3, 0.95 + (this.p.metas.length - 1 - i) * 1.02, -0.3), clase: this.contado ? (ok ? 'bien' : 'mal') : 'meta' }; }),
     ];
   }
   mensaje() {
     const faltan = this.caras.filter((c) => c < 0).length;
-    if (this.contado && !this.completo()) { const [a, b] = this.dados(), n = this.p.metas.filter((m) => cuenta(m.suceso, a, b) === m.de36).length; return { texto: `${n} de ${this.p.metas.length} metas cumplidas. Las torres muestran las parejas que cuentan.`, alerta: true }; }
+    if (this.contado && !this.completo()) { const [a, b] = this.dados(), n = this.p.metas.filter((m) => logra(m, a, b)).length; return { texto: `${n} de ${this.p.metas.length} metas cumplidas. Las torres muestran las parejas que cuentan.`, alerta: true }; }
     if (!faltan) return { texto: 'Dados pintados. Contando las 36 parejas…' };
     if (faltan === 12) return { texto: 'Pinta las caras de los dos dados para que las 36 parejas cumplan las metas.' };
     return { texto: `${faltan === 1 ? 'Falta 1 cara' : `Faltan ${faltan} caras`}. Las parejas se cuentan cuando todas estén pintadas.` };
@@ -65,8 +66,8 @@ class RetoDados implements RetoVivo {
   actualiza(dt: number) {
     this.reloj += dt;
     if (this.llenas() && !this.trazo && !this.contado && (this.espera += dt) > 1) { this.contado = true; this.cuentas++; this.reloj = 0; vibra(20); this.ctx.jugada(); this.ctx.refresca(); }
-    const m = this.p.metas[this.turno()]!.suceso;
-    this.losas.forEach((l, n) => { const si = this.contado && cumple(m, this.caras[n % 6]!, this.caras[6 + Math.floor(n / 6)]!), meta = si ? 1.15 : 0.1; l.alto += (meta - l.alto) * suave(dt, 10); l.g.scale.y = l.alto; });
+    const g = this.p.metas[this.turno()]!, m = g.suceso;
+    this.losas.forEach((l, n) => { const x = this.caras[n % 6]!, y = this.caras[6 + Math.floor(n / 6)]!, entra = !g.si || cumple(g.si, x, y), si = this.contado && entra && cumple(m, x, y), meta = si ? 1.15 : this.contado && g.si && entra ? 0.45 : 0.1; l.alto += (meta - l.alto) * suave(dt, 10); l.g.scale.y = l.alto; });
     this.cubos.forEach((c, k) => { const e = this.sobreC === k ? 1.08 : 1; c.scale.setScalar(c.scale.x + (e - c.scale.x) * suave(dt, 20)); });
     if (this.fin >= 0) { this.fin += dt; this.ctx.mesa.gira(-dt * 40, 0); }
   }
@@ -82,5 +83,7 @@ export const fichaDados: FichaReto = {
     raton: ['Teclas 1, 2 y 3 para cambiar de color.', 'Clic en una cara para pintarla; arrastra para pintar varias. Clic derecho borra.', 'Cada casilla es una pareja: media con el color de cada dado.', 'Arrastra el fondo o usa el botón derecho para girar la vista. La rueda acerca.'],
   },
   muestra: JSON.stringify([0, 0, 1, 1, 0, 1, 1, 0, 1, 0, 0, -1]),
+  novedad: (v) => [, , , , , '«Del mismo color» junta varios casos: dos rojos, dos azules o dos amarillos. Cuenta cada uno y súmalos.', 'Una meta mira solo las parejas donde ya salió algún rojo. Las demás no cuentan: el total deja de ser 36.', 'Una meta mira solo las parejas sin amarillo. «3 de 8» puede ser 3 de 8, 6 de 16 o 9 de 24.'][v],
+  dificiles: 5,
   versiones: PARES.map((p) => p.nombre), crea: (c, v) => new RetoDados(c, PARES[v]!),
 };

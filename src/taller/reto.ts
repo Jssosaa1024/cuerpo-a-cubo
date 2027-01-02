@@ -73,6 +73,10 @@ export interface FichaReto {
   idea(version: number): string;
   controles: { dedo: string[]; raton: string[] };
   versiones: string[];
+  /** Desde cuál nivel empiezan los más difíciles. */
+  dificiles?: number;
+  /** Lo que cambia en este nivel: una regla o una idea nueva. Se cuenta al abrirlo por primera vez. */
+  novedad?(version: number): string | undefined;
   /** Estado a medio armar para la foto del menú. */
   muestra?: string;
   crea(ctx: Contexto, version: number): RetoVivo;

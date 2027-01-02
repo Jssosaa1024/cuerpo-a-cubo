@@ -1,18 +1,18 @@
 import * as THREE from 'three';
 import { bloque, libera, pinta, plano } from '../../taller/fichas.ts';
 import { suave, vibra, type Contexto, type FichaReto, type Mando, type Punto, type RetoVivo } from '../../taller/reto.ts';
-import { ancho, ARREGLOS, chocan, cuantas, esRectangulo, fondo, listo, mas, menos, vale, XS, type Arreglo, type Med, type Puesta, type Tipo } from './logica.ts';
+import { ancho, ARREGLOS, chocan, cuantas, esRectangulo, fondo, listo, mas, MESA as LADO, menos, vale, XS, type Arreglo, type Med, type Puesta, type Tipo } from './logica.ts';
 
-const TIPOS: Tipo[] = ['xx', 'x', 'u'], TINTE = { xx: '#2c4bd8', x: '#1b8a5f', u: '#f4b52e' }, NOMBRE = { xx: 'x²', x: 'x', u: '1' }, MESA = 9.2, GROSOR = 0.34, MEDIA = 3.5;
+const TIPOS: Tipo[] = ['xx', 'x', 'u'], TINTE = { xx: '#2c4bd8', x: '#1b8a5f', u: '#f4b52e' }, NOMBRE = { xx: 'x²', x: 'x', u: '1' }, GROSOR = 0.34, MEDIA = 3.5;
 type Losa = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
 const lado = (m: Med) => [m[1] ? `${m[1] > 1 ? m[1] : ''}x` : '', m[0] ? String(m[0]) : ''].filter(Boolean).join(' + ');
 class RetoRectangulo implements RetoVivo {
-  grupo = new THREE.Group(); caja = new THREE.Box3(new THREE.Vector3(-0.35, 0, -MESA), new THREE.Vector3(MESA, 0.5, 0.35)); mirada = { yaw: 0.0, pitch: 1.12 }; enBandeja = 3;
-  private a: Arreglo; private ctx: Contexto; private puestas: Puesta[] = []; private losas: Losa[] = []; private montones: Losa[]; private x = MEDIA; private reloj = 0; private quieto = 0; private movidas = 0; private fin = -1;
+  grupo = new THREE.Group(); caja: THREE.Box3; mirada = { yaw: 0.0, pitch: 1.12 }; enBandeja = 3;
+  private mesa: number; private a: Arreglo; private ctx: Contexto; private puestas: Puesta[] = []; private losas: Losa[] = []; private montones: Losa[]; private x = MEDIA; private reloj = 0; private quieto = 0; private movidas = 0; private fin = -1;
   private tipo: Tipo | null = null; private giro = false; private elegida = -1; private sobreI = -1; private candidata: { t: Tipo; giro: boolean; i: number } | null = null;
   private arrastre: { p: { t: Tipo; giro: boolean }; en: THREE.Vector3; cae: Puesta | null; previa: string } | null = null; private viva: Losa; private sombra: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   constructor(ctx: Contexto, a: Arreglo) {
-    this.ctx = ctx; this.a = a;
+    this.ctx = ctx; this.a = a; const MESA = (this.mesa = a.mesa ?? LADO); this.caja = new THREE.Box3(new THREE.Vector3(-0.35, 0, -MESA), new THREE.Vector3(MESA, 0.5, 0.35));
     const m = bloque(MESA + 0.7, 0.3, MESA + 0.7, pinta('#fbf3df'), MESA / 2, -0.16, -MESA / 2); m.receiveShadow = true;
     this.grupo.add(m, bloque(MESA + 0.35, 0.3, 0.2, pinta('#1d2742'), MESA / 2 - 0.17, 0.12, 0.12), bloque(0.2, 0.3, MESA + 0.35, pinta('#1d2742'), -0.12, 0.12, -MESA / 2 + 0.17)); // la escuadra: desde aquí se empieza
     this.montones = TIPOS.map((t) => this.losa(t)); this.viva = this.losa('u'); this.viva.visible = false;
@@ -29,7 +29,7 @@ class RetoRectangulo implements RetoVivo {
     const op: { p: Puesta; d: number }[] = [];
     for (const x of lineas((q) => [q.x, ancho(q)], w)) for (const y of lineas((q) => [q.y, fondo(q)], h)) {
       const d = Math.hypot(vale(x, this.x) + vale(w, this.x) / 2 - cx, vale(y, this.x) + vale(h, this.x) / 2 - cy);
-      if ((d < tope || !this.puestas.length) && vale(x, X) + vale(w, X) < MESA + 0.2 && vale(y, X) + vale(h, X) < MESA + 0.2) op.push({ p: { ...f, x, y }, d });
+      if ((d < tope || !this.puestas.length) && vale(x, X) + vale(w, X) < this.mesa + 0.2 && vale(y, X) + vale(h, X) < this.mesa + 0.2) op.push({ p: { ...f, x, y }, d });
     }
     op.sort((a, b) => a.d - b.d); return op.find((o) => !this.puestas.some((q) => chocan(o.p, q)))?.p ?? null;
   }
@@ -43,7 +43,7 @@ class RetoRectangulo implements RetoVivo {
     const c = this.candidata; if (!c) return; this.quieto = 0;
     if (!this.arrastre) { this.arrastre = { p: { t: c.t, giro: c.giro }, en: new THREE.Vector3(), cae: null, previa: this.foto() }; if (c.i >= 0) this.puestas.splice(c.i, 1); this.elegida = -1; this.tipo = c.t; this.ctx.refresca(); }
     const a = this.arrastre, s = this.suelo(p, p.tactil ? 40 : 0); if (!s) return; a.en.copy(s);
-    const dentro = s.x > -1.5 && s.x < MESA + 1 && s.z < 1.5 && s.z > -MESA - 1 && !this.monton(p), antes = a.cae; a.cae = dentro ? this.cae(a.p, s.x, -s.z) : null; if (a.cae && String([antes?.x, antes?.y]) !== String([a.cae.x, a.cae.y])) vibra(5);
+    const dentro = s.x > -1.5 && s.x < this.mesa + 1 && s.z < 1.5 && s.z > -this.mesa - 1 && !this.monton(p.tactil ? { ...p, y: p.y - 40 } : p), antes = a.cae; a.cae = dentro ? this.cae(a.p, s.x, -s.z) : null; if (a.cae && String([antes?.x, antes?.y]) !== String([a.cae.x, a.cae.y])) vibra(5);
   }
   suelta() { const a = this.arrastre; if (!a) return; this.arrastre = null; this.candidata = null; if (a.cae) this.puestas.push(a.cae); this.hecha(); }
   cancela() { const a = this.arrastre; this.arrastre = null; this.candidata = null; if (a) this.pon(a.previa); }
@@ -75,6 +75,11 @@ class RetoRectangulo implements RetoVivo {
   private extremo(e: 'x' | 'y'): Med { return this.puestas.map((q) => mas(q[e], e === 'x' ? ancho(q) : fondo(q))).reduce((a, b) => (vale(b, MEDIA) > vale(a, MEDIA) ? b : a), [0, 0] as Med); }
   mensaje() {
     const p = this.puestas, barras = this.hay('xx') + this.hay('x'), c = this.a.cuadrado !== undefined;
+    if (this.a.medio !== undefined) {
+      const faltan = this.hay('xx') + this.hay('u'); if (!p.length) return { texto: 'Arma un cuadrado con todas las x² y todos los cuadritos. Tú decides cuántas barras lleva: sobran.' };
+      if (faltan) return { texto: `${this.quedan(faltan, false).replace('.', '')} entre x² y cuadritos.` };
+      return esRectangulo(p) ? { texto: 'Es un rectángulo, pero no un cuadrado.', alerta: true } : { texto: cuantas(p, 'x') ? 'Todavía hay huecos. Llénalos con barras.' : 'Solo con x² y cuadritos quedan huecos. Llénalos con barras.' };
+    }
     if (!p.length) return { texto: c ? 'Arma un cuadrado con todas las x² y todas las barras. Cuadritos hay de sobra: usa solo los que hagan falta.' : 'Arma un rectángulo sin huecos con todas las fichas. La x cambia de largo, así que no la midas con cuadritos.' };
     if (!barras && (c ? cuantas(p, 'u') > 0 : !this.hay('u'))) return c ? { texto: esRectangulo(p) ? 'Es un rectángulo, pero no un cuadrado.' : 'Todavía hay huecos o puntas por fuera.', alerta: esRectangulo(p) } : { texto: 'Usaste todas, pero quedaron huecos o puntas por fuera. Reparte distinto las barras.', alerta: true };
     if (!c && esRectangulo(p)) return { texto: 'Por ahora es un rectángulo. Faltan fichas.' };
@@ -116,5 +121,7 @@ export const fichaRectangulo: FichaReto = {
     raton: ['Arrastra una ficha hasta la escuadra negra: se pega sola al borde más cercano.', 'Teclas 1, 2 y 3 para escoger el montón, y clic para poner. La R gira la barra.', 'Clic derecho sobre una ficha para devolverla.', 'Arrastra el fondo o usa el botón derecho para girar la vista. La rueda acerca.'],
   },
   muestra: JSON.stringify([{ t: 'xx', giro: false, x: [0, 0], y: [0, 0] }, { t: 'x', giro: true, x: [0, 1], y: [0, 0] }, { t: 'x', giro: true, x: [1, 1], y: [0, 0] }, { t: 'x', giro: false, x: [0, 0], y: [0, 1] }, { t: 'u', giro: false, x: [0, 1], y: [0, 1] }]),
+  novedad: (v) => [, , , , , 'No hay cuadritos para la esquina. Piensa qué lado se queda sin unos.', 'Ahora los dos lados llevan varias equis. Las barras salen de dos partes distintas.', 'Aquí escoges cuántas barras usar. Coloca primero las x² y los cuadritos, y mira qué huecos quedan.'][v],
+  dificiles: 5,
   versiones: ARREGLOS.map((a) => a.nombre), crea: (c, v) => new RetoRectangulo(c, ARREGLOS[v]!),
 };

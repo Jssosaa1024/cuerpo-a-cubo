@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { vibra, type Contexto, type FichaReto, type Mando, type Punto, type RetoVivo } from '../../taller/reto.ts';
 import { Cubos, enPlano, rejilla, tocaCubo } from './cubos.ts';
-import { aEscala, clave, ESCULTURAS, medidas, mismaForma, type Celda } from './logica.ts';
+import { clave, ESCULTURAS, medidas, metaDe, mismaForma, type Celda, type Escultura } from './logica.ts';
 
 const N = 7, ALTO = 7;
 const cabe = (c: Celda) => c[0] >= 0 && c[0] < N && c[2] >= 0 && c[2] < N && c[1] >= 0 && c[1] < ALTO;
@@ -16,10 +16,10 @@ class Doble implements RetoVivo {
   private modo: 'poner' | 'quitar' = 'poner';
   private bodega = 0; private viajes = 0; private pedido: number; private pedidos = 0;
   private trazo: { quitar: boolean; eje: 0 | 1 | 2; plano: number; capa: number; previa: string; toco: boolean } | null = null;
-  private figura: Celda[]; private ctx: Contexto; private meta: Celda[]; private pivote = new THREE.Group(); private fin = -1; private aviso = '';
+  private e: Escultura; private figura: Celda[]; private ctx: Contexto; private meta: Celda[]; private pivote = new THREE.Group(); private fin = -1; private aviso = '';
 
   constructor(ctx: Contexto, v: number) {
-    this.ctx = ctx; this.figura = ESCULTURAS[v]!.figura; this.meta = aEscala(this.figura, 2); this.pedido = this.figura.length;
+    this.ctx = ctx; this.e = ESCULTURAS[v]!; this.figura = this.e.figura; this.meta = metaDe(this.e); this.pedido = this.e.meta ? 1 : this.figura.length;
     const mat = (c: string) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 });
     const base = new THREE.Mesh(new THREE.BoxGeometry(N + 0.5, 0.3, N + 0.5), mat('#fbf3df')); base.position.set(N / 2, -0.16, N / 2); base.receiveShadow = true;
     const r = rejilla(N, N, '#d3c4a0'); r.position.y = 0.002;
@@ -90,10 +90,15 @@ class Doble implements RetoVivo {
     if (k === 'Enter') { this.pide(); return true; }
     return false;
   }
+  /** Cuando las medidas cambian distinto, el modelo dice cuál es cuál y cuánto mide. */
+  etiquetas() {
+    if (!this.e.meta) return []; const [x, y, z] = medidas(this.figura) as [number, number, number], p = this.pivote.position;
+    return [{ texto: `largo ${x}`, en: new THREE.Vector3(p.x + x / 2, p.y - 0.25, p.z + z + 0.45), clase: 'meta' }, { texto: `alto ${y}`, en: new THREE.Vector3(p.x - 0.45, p.y + y / 2, p.z + z), clase: 'meta' }, { texto: `fondo ${z}`, en: new THREE.Vector3(p.x + x + 0.55, p.y - 0.1, p.z + z / 2), clase: 'meta' }];
+  }
   mensaje() {
     if (this.aviso) return { texto: this.aviso, alerta: true };
     if (this.hechos.size === this.meta.length && mismaForma(this.lista().map(([x, y, z]) => [-x, y, z]), this.meta)) return { texto: 'Casi: hiciste su reflejo en un espejo. Compárala con la roja.', alerta: true };
-    if (!this.viajes) return { texto: 'Haz la escultura roja con el doble de largo, de alto y de ancho. ¿Cuántos cubitos pides?' };
+    if (!this.viajes) return { texto: this.e.pide ?? 'Haz la escultura roja con el doble de largo, de alto y de ancho. ¿Cuántos cubitos pides?' };
     return { texto: `Llevas ${this.hechos.size} cubitos puestos en ${this.viajes === 1 ? 'un viaje' : `${this.viajes} viajes`}.` };
   }
   completo() { return !this.trazo && mismaForma(this.lista(), this.meta); }
@@ -114,11 +119,13 @@ export const fichaDoble: FichaReto = {
   id: 'doble', nombre: 'La escultura al doble', que: 'Copia una escultura con el doble de largo, de alto y de ancho.',
   tema: 'Escala y volumen', objetivo: 'Prever que al duplicar las tres medidas el volumen se multiplica por ocho, no por dos.',
   error: 'Creer que al doble de las medidas le corresponde el doble de cubitos.', companero: 'Cómo se ve cada cubito rojo convertido en un bloque de 2 × 2 × 2.',
-  idea: (v) => { const n = ESCULTURAS[v]!.figura.length; return `La escultura pasó de ${n} cubitos a ${8 * n}. Al duplicar largo, alto y ancho, el volumen queda multiplicado por 2 × 2 × 2.`; },
+  novedad: (v) => ESCULTURAS[v]!.novedad,
+  idea: (v) => { const e = ESCULTURAS[v]!, n = e.figura.length; return e.idea ?? `La escultura pasó de ${n} cubitos a ${8 * n}. Al duplicar largo, alto y ancho, el volumen queda multiplicado por 2 × 2 × 2.`; },
   controles: {
     dedo: ['Pide cubitos a la bodega: cada viaje cuenta.', 'Toca el piso o la cara de un cubito para poner otro.', 'Arrastra para poner una fila completa.', 'Mantén el dedo sobre un cubito para quitarlo.', 'Con dos dedos giras la vista y acercas.'],
     raton: ['Pide cubitos a la bodega: cada viaje cuenta.', 'Clic para poner un cubito; arrastra para poner una fila.', 'Clic derecho sobre un cubito para quitarlo. La X cambia entre poner y quitar.', 'Arrastra con el botón derecho para girar la vista. La rueda acerca.'],
   },
   muestra: JSON.stringify({ c: [[2, 0, 3], [3, 0, 3], [2, 0, 4], [3, 0, 4], [4, 0, 4], [2, 1, 3], [2, 1, 4]], b: 1, v: 1, p: 8 }),
+  dificiles: 4,
   versiones: ESCULTURAS.map((e) => e.nombre), crea: (c, v) => new Doble(c, v),
 };

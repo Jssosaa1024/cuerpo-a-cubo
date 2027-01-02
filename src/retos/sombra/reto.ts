@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { COLORES, suave, vibra, type Contexto, type FichaReto, type Mando, type Punto, type RetoVivo } from '../../taller/reto.ts';
-import { calza, CERCA, sombra, TEATROS, type Lugar, type Teatro } from './logica.ts';
+import { calza, CERCA, lejos, pared as enPared, sombra, TEATROS, type Lugar, type Teatro } from './logica.ts';
 
 const CARRIL = [-5.2, 0, 5.2], ANCHO = 4.6, LADO = ['la izquierda', 'el centro', 'la derecha'];
 /** Un cohete recortado en cartón, de altura 1 y apoyado en el piso. */
@@ -22,17 +22,21 @@ class Sombra implements RetoVivo {
   private prendida = false; private espera = 0; private encendidas = 0; private luz = 0; private fin = -1; private marca: THREE.Mesh;
 
   constructor(ctx: Contexto, t: Teatro) {
-    this.ctx = ctx; this.t = t; const D = t.D, alto = 13;
-    this.caja = new THREE.Box3(new THREE.Vector3(-8, -0.3, -D - 0.3), new THREE.Vector3(8, 13, 5.1));
+    this.ctx = ctx; this.t = t; const L = lejos(t), alto = 13, varias = typeof t.D !== 'number';
+    this.caja = new THREE.Box3(new THREE.Vector3(-8, -0.3, -L - 0.3), new THREE.Vector3(8, 13, 5.1));
     const mat = (c: string) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 });
-    const piso = new THREE.Mesh(new THREE.BoxGeometry(16, 0.3, D + 5.4), mat('#fbf3df')); piso.position.set(0, -0.16, (5.4 - D) / 2);
-    const pared = new THREE.Mesh(new THREE.BoxGeometry(16, alto, 0.3), mat('#fffaf0')); pared.position.set(0, alto / 2, -D - 0.16);
-    this.grupo.add(piso, pared);
+    const piso = new THREE.Mesh(new THREE.BoxGeometry(16, 0.3, L + 5.4), mat('#fbf3df')); piso.position.set(0, -0.16, (5.4 - L) / 2);
+    this.grupo.add(piso);
     const linea = (w: number, h: number, l: number, x: number, y: number, z: number, c: string) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), new THREE.MeshBasicMaterial({ color: c })); m.position.set(x, y, z); this.grupo.add(m); };
-    for (let y = 1; y < alto; y++) linea(16, y % 5 ? 0.03 : 0.08, 0.02, 0, y, -D, y % 5 ? '#e3d5b4' : '#cdb988');
+    // Una sola pared, o una por carril cuando están a distintas distancias.
+    for (const [x, w, D] of varias ? CARRIL.map((x, c) => [x, 5.2, enPared(t, c)] as const) : [[0, 16, L] as const]) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, alto, 0.3), mat('#fffaf0')); m.position.set(x, alto / 2, -D - 0.16); this.grupo.add(m);
+      for (let y = 1; y < alto; y++) linea(w, y % 5 ? 0.03 : 0.08, 0.02, x, y, -D, y % 5 ? '#e3d5b4' : '#cdb988');
+    }
     const g = new THREE.ExtrudeGeometry(cohete(), { depth: 0.16, bevelEnabled: false }); g.translate(0, 0, -0.08);
     const plano = new THREE.ShapeGeometry(cohete());
     CARRIL.forEach((x, c) => {
+      const D = enPared(t, c);
       const via = new THREE.Mesh(new THREE.PlaneGeometry(ANCHO, D - 1.4), new THREE.MeshBasicMaterial({ color: '#d5eae6' })); via.rotation.x = -Math.PI / 2; via.position.set(x, 0.005, -(D + 1.4) / 2); this.grupo.add(via);
       for (let d = CERCA; d < D; d++) linea(d % 5 ? 2.2 : ANCHO, 0.012, d % 5 ? 0.06 : 0.12, x, 0.012, -d, d % 5 ? '#8fb9b2' : '#1d2742');
       const H = t.siluetas[c]!, meta = new THREE.Mesh(plano, new THREE.MeshBasicMaterial({ color: '#f4b52e' })); meta.scale.set(H, H, 1); meta.position.set(x, 0, -D + 0.03); this.grupo.add(meta);
@@ -54,7 +58,7 @@ class Sombra implements RetoVivo {
   }
   private en(l: Lugar) { return new THREE.Vector3(CARRIL[l.carril], 0, -l.d); }
   private ocupa(c: number) { return this.figuras.findIndex((f) => f.lugar?.carril === c); }
-  private caeEn(x: number, z: number): Lugar | null { const c = CARRIL.findIndex((k) => Math.abs(k - x) < 2.6); return c >= 0 && z < -0.8 && z > -this.t.D - 1 ? { carril: c, d: Math.max(CERCA, Math.min(this.t.D - 1, Math.round(-z))) } : null; }
+  private caeEn(x: number, z: number): Lugar | null { const c = CARRIL.findIndex((k) => Math.abs(k - x) < 2.6); return c >= 0 && z < -0.8 && z > -enPared(this.t, c) - 1 ? { carril: c, d: Math.max(CERCA, Math.min(enPared(this.t, c) - 1, Math.round(-z))) } : null; }
   private apaga() { this.prendida = false; this.espera = 0; }
   private pone(i: number, l: Lugar | null) {
     if (l) { const o = this.ocupa(l.carril); if (o >= 0 && o !== i) this.figuras[o]!.lugar = this.figuras[i]!.lugar; }
@@ -72,7 +76,7 @@ class Sombra implements RetoVivo {
     const i = this.candidata, f = this.figuras[i]!;
     if (!this.arrastre) { this.arrastre = { i, antes: f.lugar, y: this.agarre.y, dx: f.pos.x - this.agarre.x, dz: f.pos.z - this.agarre.z, en: f.pos.clone(), vio: '' }; f.lugar = null; this.apaga(); this.escoge(i); }
     const a = this.arrastre, s = this.suelo(p, a.y); if (!s) return;
-    a.en.set(Math.max(-8, Math.min(8, s.x + a.dx)), 0.25, Math.max(-this.t.D + 0.6, Math.min(4.2, s.z + a.dz)));
+    a.en.set(Math.max(-8, Math.min(8, s.x + a.dx)), 0.25, Math.max(-lejos(this.t) + 0.6, Math.min(4.2, s.z + a.dz)));
     const l = this.caeEn(a.en.x, a.en.z), v = l ? `${l.carril},${l.d}` : ''; if (v !== a.vio) { a.vio = v; vibra(5); }
   }
   suelta() { const a = this.arrastre; if (!a) return; this.arrastre = null; const l = this.caeEn(a.en.x, a.en.z); this.figuras[a.i]!.lugar = a.antes; this.pone(a.i, l); }
@@ -83,7 +87,7 @@ class Sombra implements RetoVivo {
     if (l && this.elegida !== null) this.pone(this.elegida, l); else this.escoge(null);
   }
   sobre(p: Punto | null) { this.sobreF = p ? this.busca(p) : null; }
-  private corre(d: number) { const f = this.elegida === null ? null : this.figuras[this.elegida]!; if (!f?.lugar) return; const n = f.lugar.d + d; if (n >= CERCA && n < this.t.D) this.pone(this.elegida!, { carril: f.lugar.carril, d: n }); }
+  private corre(d: number) { const f = this.elegida === null ? null : this.figuras[this.elegida]!; if (!f?.lugar) return; const n = f.lugar.d + d; if (n >= CERCA && n < enPared(this.t, f.lugar.carril)) this.pone(this.elegida!, { carril: f.lugar.carril, d: n }); }
   mandos(): Mando[] {
     const f = this.elegida === null ? null : this.figuras[this.elegida]!;
     return [{ tipo: 'pasos', id: 'd', texto: !f ? 'Toca una figura' : f.lugar ? `A ${f.lugar.d} de la lámpara` : 'Llévala a un carril', menos: 'Acercar a la lámpara', mas: 'Alejar de la lámpara', apagado: !f?.lugar, mueve: (d) => this.corre(d) }];
@@ -94,28 +98,30 @@ class Sombra implements RetoVivo {
     const f = this.elegida === null ? null : this.figuras[this.elegida]!; if (!f) return false;
     if (k === 'ArrowUp' || k === '+') { if (f.lugar) this.corre(1); else { const c = [0, 1, 2].find((x) => this.ocupa(x) < 0) ?? 0; this.pone(this.elegida!, { carril: c, d: CERCA }); } return true; }
     if (k === 'ArrowDown' || k === '-') { if (f.lugar?.d === CERCA) this.pone(this.elegida!, null); else this.corre(-1); return true; }
-    if (k === 'ArrowLeft' || k === 'ArrowRight') { const s = k === 'ArrowLeft' ? -1 : 1, l = f.lugar; const c = l ? l.carril + s : s < 0 ? 0 : 2; if (c >= 0 && c < 3) this.pone(this.elegida!, { carril: c, d: l?.d ?? CERCA }); return true; }
+    if (k === 'ArrowLeft' || k === 'ArrowRight') { const s = k === 'ArrowLeft' ? -1 : 1, l = f.lugar; const c = l ? l.carril + s : s < 0 ? 0 : 2; if (c >= 0 && c < 3) this.pone(this.elegida!, { carril: c, d: Math.min(l?.d ?? CERCA, enPared(this.t, c) - 1) }); return true; }
     return false;
   }
   etiquetas() {
-    const e: { texto: string; en: THREE.Vector3; clase?: string }[] = [...new Set([5, 10, this.t.D])].map((d) => ({ texto: String(d), en: new THREE.Vector3(8.6, 0, -d), clase: 'nota' }));
+    const e: { texto: string; en: THREE.Vector3; clase?: string }[] = typeof this.t.D === 'number' ? [...new Set([5, 10, this.t.D])].map((d) => ({ texto: String(d), en: new THREE.Vector3(8.6, 0, -d), clase: 'nota' })) : CARRIL.map((x, c) => ({ texto: `Pared a ${enPared(this.t, c)}`, en: new THREE.Vector3(x, 0.15, -enPared(this.t, c) + 0.1), clase: 'nota' }));
     this.t.siluetas.forEach((H, c) => {
-      const i = this.ocupa(c), f = i < 0 ? null : this.figuras[i]!, s = f && sombra(f.h, f.lugar!.d, this.t.D);
-      const ok = f && calza(f.h, f.lugar!.d, H, this.t.D);
-      e.push({ texto: this.prendida && f && !ok ? `${H} (salió ${medida(s!)})` : String(H), en: new THREE.Vector3(CARRIL[c], Math.min(H, 11.4) + 0.75, -this.t.D), clase: this.prendida ? (ok ? 'bien' : 'mal') : 'meta' });
+      const D = enPared(this.t, c), i = this.ocupa(c), f = i < 0 ? null : this.figuras[i]!, s = f && sombra(f.h, f.lugar!.d, D);
+      const ok = f && calza(f.h, f.lugar!.d, H, D);
+      e.push({ texto: this.prendida && f && !ok ? `${H} (salió ${medida(s!)})` : String(H), en: new THREE.Vector3(CARRIL[c], Math.min(H, 11.4) + 0.75, -D), clase: this.prendida ? (ok ? 'bien' : 'mal') : 'meta' });
     });
     this.figuras.forEach((f, i) => {
       const a = this.arrastre?.i === i ? this.caeEn(this.arrastre.en.x, this.arrastre.en.z) : f.lugar;
-      e.push({ texto: `Mide ${f.h}${a ? `, a ${a.d}` : ''}`, en: new THREE.Vector3(f.pos.x, f.h + 0.55, f.pos.z), clase: this.elegida === i ? 'fuerte' : '' });
+      e.push({ texto: `Mide ${i === this.t.oculta && this.fin < 0 ? '?' : f.h}${a ? `, a ${a.d}` : ''}`, en: new THREE.Vector3(f.pos.x, f.h + 0.55, f.pos.z), clase: this.elegida === i ? 'fuerte' : '' });
     });
     return e;
   }
-  private aciertos() { return this.t.siluetas.filter((H, c) => { const f = this.figuras[this.ocupa(c)]; return f && calza(f.h, f.lugar!.d, H, this.t.D); }).length; }
+  private aciertos() { return this.t.siluetas.filter((H, c) => { const f = this.figuras[this.ocupa(c)]; return f && calza(f.h, f.lugar!.d, H, enPared(this.t, c)); }).length; }
   mensaje() {
     const n = this.figuras.filter((f) => f.lugar).length;
-    if (this.prendida && !this.completo()) { const b = this.aciertos(), c = this.t.siluetas.findIndex((H, k) => { const f = this.figuras[this.ocupa(k)]!; return !calza(f.h, f.lugar!.d, H, this.t.D); }); const f = this.figuras[this.ocupa(c)]!; return { texto: `${b} de 3 sombras calzan. La de ${LADO[c]} quedó muy ${f.h * this.t.D > this.t.siluetas[c]! * f.lugar!.d ? 'grande' : 'pequeña'}.`, alerta: true }; }
+    if (this.prendida && !this.completo()) { const b = this.aciertos(), c = this.t.siluetas.findIndex((H, k) => { const f = this.figuras[this.ocupa(k)]!; return !calza(f.h, f.lugar!.d, H, enPared(this.t, k)); }); const f = this.figuras[this.ocupa(c)]!; return { texto: `${b} de 3 sombras calzan. La de ${LADO[c]} quedó muy ${f.h * enPared(this.t, c) > this.t.siluetas[c]! * f.lugar!.d ? 'grande' : 'pequeña'}.`, alerta: true }; }
     if (n === 3) return { texto: 'Se encienden las lámparas…' };
     if (n) return { texto: `Las lámparas se encienden cuando los tres carriles tengan figura. ${n === 2 ? 'Falta uno.' : 'Faltan dos.'}` };
+    if (this.t.oculta !== undefined) return { texto: 'Una figura no dice cuánto mide. Ponla donde quieras, enciende las lámparas y mide su sombra para averiguarlo.' };
+    if (typeof this.t.D !== 'number') return { texto: 'Cada pared está a otra distancia. Pon una figura en cada carril para que su sombra llene la silueta. Sobra una.' };
     return { texto: 'Pon una figura en cada carril, a la distancia justa para que su sombra llene la silueta. Sobra una.' };
   }
   completo() { return this.prendida && !this.arrastre && this.aciertos() === 3; }
@@ -124,7 +130,7 @@ class Sombra implements RetoVivo {
   foto() { return JSON.stringify(this.figuras.map((f) => f.lugar && [f.lugar.carril, f.lugar.d])); }
   pon(t: string) { (JSON.parse(t) as ([number, number] | null)[]).forEach((l, i) => { this.figuras[i]!.lugar = l && { carril: l[0], d: l[1] }; }); this.apaga(); this.ctx.refresca(); }
   actualiza(dt: number) {
-    const D = this.t.D, listos = !this.arrastre && [0, 1, 2].every((c) => this.ocupa(c) >= 0);
+    const listos = !this.arrastre && [0, 1, 2].every((c) => this.ocupa(c) >= 0);
     if (listos && !this.prendida && (this.espera += dt) > 1.1) { this.prendida = true; this.encendidas++; vibra(20); this.ctx.jugada(); this.ctx.refresca(); }
     if (!listos) this.espera = 0;
     // Mientras calientan, las lámparas parpadean: todavía se alcanza a corregir.
@@ -134,7 +140,7 @@ class Sombra implements RetoVivo {
     for (let c = 0; c < 3; c++) {
       this.focos[c]!.material.color.copy(apagada).lerp(viva, this.luz); this.haces[c]!.material.opacity = this.luz > 0.6 ? this.luz * 0.42 : 0;
       const s = this.sombras[c]!, i = this.ocupa(c), f = this.figuras[i]; s.visible = this.prendida && !!f?.lugar;
-      if (s.visible) { const H = Math.min(sombra(f!.h, f!.lugar!.d, D), 12.9), k = Math.min(1, H), v = s.scale.y || k, n = v + (H - v) * suave(dt, 9); s.scale.set(n, n, 1); s.material.opacity = 0.82; s.material.color.set(calza(f!.h, f!.lugar!.d, this.t.siluetas[c]!, D) ? '#1b7f63' : '#1d2742'); } else s.scale.set(0.2, 0.2, 1);
+      if (s.visible) { const D = enPared(this.t, c), H = Math.min(sombra(f!.h, f!.lugar!.d, D), 12.9), k = Math.min(1, H), v = s.scale.y || k, n = v + (H - v) * suave(dt, 9); s.scale.set(n, n, 1); s.material.opacity = 0.82; s.material.color.set(calza(f!.h, f!.lugar!.d, this.t.siluetas[c]!, D) ? '#1b7f63' : '#1d2742'); } else s.scale.set(0.2, 0.2, 1);
     }
     this.figuras.forEach((f, i) => {
       const a = this.arrastre?.i === i ? this.arrastre : null; f.pos.lerp(a ? a.en : f.lugar ? this.en(f.lugar) : f.casa, suave(dt, a ? 40 : 14)); f.g.position.copy(f.pos);
@@ -150,11 +156,13 @@ export const fichaSombra: FichaReto = {
   id: 'sombra', nombre: 'La sombra gigante', que: 'Acomoda figuras frente a las lámparas para que sus sombras llenen las siluetas.',
   tema: 'Semejanza y proporción inversa', objetivo: 'Usar triángulos semejantes: la sombra crece tantas veces como la distancia de la figura cabe en la distancia a la pared.',
   error: 'Creer que al alejar la figura una raya la sombra siempre cambia lo mismo.', companero: 'Cómo comparar la silueta con la figura para saber cuántas veces debe crecer.',
-  idea: (v) => { const t = TEATROS[v]!; return `Figura y sombra forman triángulos semejantes. Si la pared está a ${t.D}, una figura a distancia d se agranda ${t.D} ÷ d veces: a la mitad de la distancia, el doble de sombra.`; },
+  novedad: (v) => [, , , , , , 'Cada carril tiene su pared, y no están a la misma distancia. La misma figura a la misma raya da sombras distintas.', 'Otra vez tres paredes a distintas distancias.', 'Una figura no dice cuánto mide. Su sombra sí se puede medir, y con eso la descubres.'][v],
+  idea: (v) => { const t = TEATROS[v]!; if (t.oculta !== undefined) return `La figura medía ${t.figuras[t.oculta]}. La sombra y la figura guardan la misma razón que las distancias: figura = sombra × distancia ÷ ${t.D}. Así se miden alturas que no se alcanzan.`; if (typeof t.D !== 'number') return 'Lo que importa no es la distancia sola, sino cuántas veces cabe en la distancia a la pared. Por eso la misma raya agranda distinto en cada carril.'; return `Figura y sombra forman triángulos semejantes. Si la pared está a ${t.D}, una figura a distancia d se agranda ${t.D} ÷ d veces: a la mitad de la distancia, el doble de sombra.`; },
   controles: {
     dedo: ['Arrastra una figura hasta un carril: se acomoda en la raya más cercana.', 'Con los botones − y + la mueves de a una raya.', 'Las lámparas se encienden solas cuando los tres carriles tienen figura.', 'Arrastra el fondo para girar la vista. Con dos dedos acercas.'],
     raton: ['Arrastra una figura, o escógela con las teclas 1 a 4.', 'Flechas arriba y abajo cambian la distancia; izquierda y derecha, el carril.', 'Las lámparas se encienden solas cuando los tres carriles tienen figura.', 'Arrastra el fondo o usa el botón derecho para girar la vista. La rueda acerca.'],
   },
   muestra: JSON.stringify([[2, 6], [0, 5], null, [1, 9]]),
+  dificiles: 6,
   versiones: TEATROS.map((t) => t.nombre), crea: (c, v) => new Sombra(c, TEATROS[v]!),
 };

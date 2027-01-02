@@ -43,17 +43,14 @@ class Ensamble implements RetoVivo {
     this.haceMarco(); this.grupo.add(this.marco);
   }
   private haceMarco() {
-    const m = this.caja.max.clone().divideScalar(1.06).addScalar(0.035), r = 0.024;
-    for (let i = 0; i < 8; i++) {
-      const p = new THREE.Vector3(i & 1 ? m.x : -m.x, i & 2 ? m.y : -m.y, i & 4 ? m.z : -m.z);
-      const b = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12), this.matMarco); b.position.copy(p); this.marco.add(b);
-      for (const [bit, eje] of [[1, 'x'], [2, 'y'], [4, 'z']] as const) if (!(i & bit)) {
-        const l = 2 * m[eje], t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 10), this.matMarco);
-        t.position.copy(p); t.position[eje] = 0; if (eje === 'x') t.rotation.z = Math.PI / 2; if (eje === 'z') t.rotation.x = Math.PI / 2; this.marco.add(t);
-      }
-    }
-    const s = m.multiplyScalar(2).subScalar(0.07);
-    const fondo = new THREE.Mesh(new THREE.BoxGeometry(s.x, s.y, s.z), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.42, side: THREE.BackSide, depthWrite: false }));
+    // Aristas del molde, un poco por fuera para que no tapen las piezas.
+    const o = this.r.objetivo, c = centroide(o), r = 0.024, v = o.vertices.map((p) => new THREE.Vector3(...p).multiplyScalar(E).sub(c).multiplyScalar(1.035).add(c)), vistas = new Set<string>();
+    for (const p of v) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12), this.matMarco); b.position.copy(p); this.marco.add(b); }
+    for (const cara of o.caras) cara.forEach((i, k) => {
+      const j = cara[(k + 1) % cara.length]!, id = [i, j].sort().join(); if (vistas.has(id)) return; vistas.add(id);
+      const a = v[i]!, b = v[j]!, t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, a.distanceTo(b), 10), this.matMarco); t.position.copy(a).lerp(b, 0.5); t.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); this.marco.add(t);
+    });
+    const fondo = new THREE.Mesh(malla(o), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.42, side: THREE.BackSide, depthWrite: false }));
     fondo.renderOrder = -1; this.marco.add(fondo);
   }
   private calcula() {
@@ -139,10 +136,11 @@ class Ensamble implements RetoVivo {
     return false;
   }
   mensaje() {
-    if (this.malas.size) return { texto: this.estado.seSale ? 'Esa pieza se sale de la caja. Gírala o sácala.' : 'Esas piezas se atraviesan. Gira una o sácala.', alerta: true };
-    if (this.estado.lleno > 0) return { texto: `Llenaste ${this.fraccion(this.estado.lleno)} de la caja.` };
-    return { texto: this.elegida === null ? 'Escoge las piezas que llenan la caja. Sobran varias.' : 'Gírala con la bola y arrástrala a la caja.' };
+    if (this.malas.size) return { texto: this.estado.seSale ? `Esa pieza se sale de ${this.molde}. Gírala o sácala.` : 'Esas piezas se atraviesan. Gira una o sácala.', alerta: true };
+    if (this.estado.lleno > 0) return { texto: `Llenaste ${this.fraccion(this.estado.lleno)} de ${this.molde}.` };
+    return { texto: this.elegida === null ? `Escoge las piezas que llenan ${this.molde}. Sobran varias.` : `Gírala con la bola y arrástrala a ${this.molde}.` };
   }
+  private get molde() { return this.r.molde ?? 'la caja'; }
   private fraccion(f: number) { return ['', '1/6', '1/3', '1/2', '2/3', '5/6'][Math.round(f * 6)] || 'una parte'; }
   completo() { return this.estado.completo && !this.arrastre && !this.libre; }
   cierre() { const n = this.piezas.filter((p) => p.puesta).length, m = this.movidas; return { estrellas: (m <= n * 5 ? 3 : m <= n * 10 ? 2 : 1) as 1 | 2 | 3, dato: `${m} movimientos` }; }
@@ -189,6 +187,8 @@ export const fichaEnsamble: FichaReto = {
     dedo: ['Toca una pieza para escogerla.', 'Desliza sobre la bola para girarla. Un toque en la flecha gira 90°.', 'Arrástrala a la caja, o pulsa Meter.', 'Arrastra el fondo para mirar alrededor. Con dos dedos acercas.'],
     raton: ['Clic en una pieza para escogerla, o las teclas 1 a 8.', 'Flechas para girarla, Q y E para ladearla, o arrastra la bola.', 'Arrástrala a la caja, o pulsa Espacio.', 'Arrastra el fondo o usa el botón derecho para mirar. La rueda acerca.'],
   },
+  novedad: (v) => [, , , , , , 'Busca seis piezas iguales. Cada una se apoya en una cara del cubo.', 'El molde ya no es una caja: es medio cubo. Las fracciones se miden con la cuña, no con el cubo.', 'El molde es un prisma triangular. Las tres piezas que lo llenan no son iguales, pero ocupan lo mismo.'][v],
+  dificiles: 6,
   versiones: ROMPECABEZAS.map((r) => r.nombre),
   crea: (ctx, v) => new Ensamble(ctx, ROMPECABEZAS[v]!),
 };

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { bloque, pinta, plano, RetoFichas } from '../../taller/fichas.ts';
 import { COLORES, vibra, type Contexto, type FichaReto, type Mando } from '../../taller/reto.ts';
-import { altura, FLOREROS, seSepara, tiempo, total, volteado, type Florero, type Tramo } from './logica.ts';
+import { altura, FLOREROS, rapidez, seSepara, tiempo, total, volteado, type Florero, type Tramo } from './logica.ts';
 
-const ALTO = 1.5, K = 0.78, VX = -3.05, GX = -0.95, GANCHO = 6.1, MARGEN = 1.32;
+const ALTO = 1.5, K = 0.78, VX = -3.05, GX = -0.95, GANCHO = 6.1, MARGEN = 1.32, PUNTOS = 240;
 /** Una cinta plana que sigue los puntos; se puede mostrar solo su comienzo. */
 function cinta(p: { x: number; y: number }[], grosor: number, z: number) {
   const v: number[] = [], ix: number[] = [];
@@ -16,7 +16,7 @@ class RetoFlorero extends RetoFichas {
   private espera = 0; private t = 0; private fase: 'quieto' | 'llenando' | 'lleno' = 'quieto'; private llenadas = 0;
   private agua: THREE.Mesh[] = []; private linea: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; private nivel: THREE.Mesh; private chorro: THREE.Mesh; private huecos: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
   constructor(ctx: Contexto, f: Florero) {
-    super(ctx); this.f = f; this.n = f.meta.length; this.girada = f.piezas.map(() => false); this.alcance = 1.7; const h = this.n * ALTO; this.kx = GANCHO / (total(f.meta) * MARGEN);
+    super(ctx); this.f = f; this.n = f.meta.length; this.girada = f.piezas.map(() => false); this.alcance = 1.7; const h = this.n * ALTO; this.kx = GANCHO / (total(f.meta, f.chorro) * MARGEN);
     // La gráfica: tiempo hacia la derecha, altura del agua hacia arriba, a la misma escala del recipiente.
     this.grupo.add(bloque(GANCHO + 0.5, h + 0.7, 0.1, pinta('#fffaf0'), GX + GANCHO / 2, h / 2 + 0.05, -0.1));
     for (let i = 1; i * this.kx < GANCHO; i++) this.grupo.add(bloque(0.025, h, 0.01, plano('#e3d5b4'), GX + i * this.kx, h / 2, -0.04));
@@ -40,7 +40,17 @@ class RetoFlorero extends RetoFichas {
     });
     this.caja = new THREE.Box3(new THREE.Vector3(VX - 1.75, -0.45, -0.8), new THREE.Vector3(GX + GANCHO + 0.3, h + 1.1, 0.8));
   }
-  private curva(ts: Tramo[]) { const T = total(ts), p: { x: number; y: number }[] = []; for (let i = 0; i <= 160; i++) { const t = (T * i) / 160, x = t * this.kx; if (x > GANCHO) break; p.push({ x: GX + x, y: altura(ts, t) * ALTO }); } return p; }
+  private total(ts: Tramo[]) { return total(ts, this.f.chorro); }
+  private altura(ts: Tramo[], t: number) { return altura(ts, t, this.f.chorro); }
+  private curva(ts: Tramo[]) {
+    const T = this.total(ts), p: { x: number; y: number }[] = [];
+    for (let i = 0; i <= PUNTOS; i++) {
+      const t = (T * i) / PUNTOS, x = t * this.kx; if (x > GANCHO) break;
+      const h = this.altura(ts, t), k = Math.min(ts.length - 1, Math.floor(h + 1e-9));
+      p.push({ x: GX + x, y: this.f.rapidez ? rapidez(ts[k]!, Math.min(1, h - k), this.f.chorro?.[k]) * this.n * ALTO * 0.94 : h * ALTO });
+    }
+    return p;
+  }
   private tramo(i: number): Tramo { const t = this.f.piezas[i]!; return this.girada[i] ? volteado(t) : t; }
   private puestos() { return Array.from({ length: this.n }, (_, k) => { const i = this.enRanura(k); return i === null ? null : this.tramo(i); }); }
   private lleno() { const p = this.puestos(); return !this.arrastre && p.every(Boolean) ? (p as Tramo[]) : null; }
@@ -61,28 +71,30 @@ class RetoFlorero extends RetoFichas {
     else if (this.fase === 'quieto' && (this.espera += dt) > 1) {
       this.fase = 'llenando'; this.t = 0; this.linea.geometry.dispose(); this.linea.geometry = cinta(this.curva(p), 0.12, 0.03); this.linea.material.color.set('#2c4bd8'); this.ctx.refresca();
     }
-    const T = p ? total(p) : 1;
+    const T = p ? this.total(p) : 1;
     if (p && this.fase === 'llenando') {
       this.t = Math.min(T, this.t + (dt * T) / (0.95 * this.n + 0.6));
       if (this.t >= T) { this.fase = 'lleno'; this.llenadas++; if (seSepara(p, this.f.meta) >= 0) this.linea.material.color.set('#f2503b'); this.ctx.jugada(); this.ctx.refresca(); }
     }
-    const corre = this.fase !== 'quieto', h = p && corre ? altura(p, this.t) : 0;
-    this.linea.visible = corre; if (corre && p) this.linea.geometry.setDrawRange(0, Math.floor(Math.min(this.t / T, 1) * 160) * 6);
+    const corre = this.fase !== 'quieto', h = p && corre ? this.altura(p, this.t) : 0;
+    this.linea.visible = corre; if (corre && p) this.linea.geometry.setDrawRange(0, Math.floor(Math.min(this.t / T, 1) * PUNTOS) * 6);
     this.agua.forEach((a, k) => {
       const lleva = p && corre ? Math.max(0, Math.min(1, h - k)) : 0, sello = p && lleva ? `${p[k]!.join()}|${lleva.toFixed(3)}` : ''; a.visible = lleva > 0.002;
       if (a.visible && a.userData.sello !== sello) { a.userData.sello = sello; const [r0, r1] = p![k]!, alto = ALTO * lleva; a.geometry.dispose(); a.geometry = new THREE.CylinderGeometry((r0 + (r1 - r0) * lleva) * K * 0.97, r0 * K * 0.97, alto, 40); a.position.y = k * ALTO + alto / 2; }
     });
-    const y = h * ALTO, x = Math.min(GX + this.t * this.kx, GX + GANCHO); this.nivel.visible = this.fase === 'llenando'; this.nivel.position.set((VX + x) / 2, y, 0.05); this.nivel.scale.x = x - VX;
-    const cae = this.n * ALTO + 0.6; this.chorro.visible = this.fase === 'llenando' && this.t < T; this.chorro.scale.y = cae - y; this.chorro.position.set(VX, (cae + y) / 2, 0);
+    const y = h * ALTO, x = Math.min(GX + this.t * this.kx, GX + GANCHO); this.nivel.visible = this.fase === 'llenando' && !this.f.rapidez; this.nivel.position.set((VX + x) / 2, y, 0.05); this.nivel.scale.x = x - VX;
+    const cae = this.n * ALTO + 0.6; this.chorro.visible = this.fase === 'llenando' && this.t < T; { const c = this.f.chorro?.[Math.min(this.n - 1, Math.floor(h + 1e-6))] ?? 1; this.chorro.scale.x = this.chorro.scale.z = c > 1 ? 1.9 : 1; } this.chorro.scale.y = cae - y; this.chorro.position.set(VX, (cae + y) / 2, 0);
     this.huecos.forEach((q, k) => { q.visible = this.enRanura(k) === null; q.material.color.set(this.arrastre?.ranura === k ? '#f4b52e' : this.elegida !== null ? '#2c4bd8' : '#8a93a8'); });
     if (this.fin >= 0) this.ctx.mesa.gira(Math.cos(this.fin * 1.3) * dt * 30, 0);
   }
-  protected override masEtiquetas() { return [{ texto: 'altura', en: new THREE.Vector3(GX + 0.75, this.n * ALTO + 0.2, 0.05), clase: 'nota' }, { texto: 'tiempo', en: new THREE.Vector3(GX + GANCHO - 0.7, 0.25, 0.05), clase: 'nota' }]; }
+  protected override masEtiquetas() { return [...(this.f.chorro ?? []).flatMap((c, k) => (c > 1 ? [{ texto: 'Chorro ×2', en: new THREE.Vector3(VX - 1.1, (k + 0.5) * ALTO, 1.2), clase: 'meta' }] : [])), { texto: this.f.rapidez ? 'rapidez' : 'altura', en: new THREE.Vector3(GX + 0.75, this.n * ALTO + 0.2, 0.05), clase: 'nota' }, { texto: 'tiempo', en: new THREE.Vector3(GX + GANCHO - 0.7, 0.25, 0.05), clase: 'nota' }]; }
   mensaje() {
     const p = this.puestos(), faltan = p.filter((x) => !x).length;
     if (this.fase === 'llenando') return { texto: 'El agua cae siempre igual. Mira cómo sube…' };
     if (this.fase === 'lleno') { const t = p as Tramo[], k = seSepara(t, this.f.meta); if (k < 0) return { texto: 'Las curvas coinciden.' }; const a = tiempo(t[k]!), b = tiempo(this.f.meta[k]!); return { texto: `En el tramo ${k + 1}, contando desde abajo, ${Math.abs(a - b) < 1e-6 ? 'tu curva se dobla distinto' : `tu recipiente se llenó ${a > b ? 'más despacio' : 'más rápido'}`}.`, alerta: true }; }
     if (!faltan) return { texto: 'Ya casi se abre la llave…' };
+    if (faltan === this.n && this.f.rapidez) return { texto: 'Esta gráfica muestra qué tan rápido sube el agua, no por dónde va. Arma el recipiente que la cumple.' };
+    if (faltan === this.n && this.f.chorro) return { texto: 'En dos tramos la llave echa el doble de agua. Arma el recipiente que da la curva amarilla.' };
     if (faltan === this.n) return { texto: `Arma con ${this.n} tramos el recipiente que se llena como muestra la curva amarilla.` };
     return { texto: `${faltan === 1 ? 'Falta 1 tramo' : `Faltan ${faltan} tramos`}. La llave se abre sola cuando esté completo.` };
   }
@@ -99,5 +111,7 @@ export const fichaFlorero: FichaReto = {
     raton: ['Arrastra un tramo, o escógelo con las teclas 1 a 8.', 'Las flechas lo suben o lo bajan. La R voltea los tramos inclinados.', 'La llave se abre sola cuando el recipiente está completo.', 'Arrastra el fondo o usa el botón derecho para girar la vista. La rueda acerca.'],
   },
   muestra: JSON.stringify({ l: [0, null, null, 1, null, null], t: 0, x: 0 }),
+  novedad: (v) => [, , , , , 'La llave echa el doble de agua en los tramos que dicen «Chorro ×2». Un tramo ancho puede subir rápido si le cae más agua.', 'La gráfica es otra: ya no dice por dónde va el agua, sino qué tan rápido sube en cada momento.', 'Gráfica de rapidez, ahora con tramos que se abren y se cierran.'][v],
+  dificiles: 5,
   versiones: FLOREROS.map((f) => f.nombre), crea: (c, v) => new RetoFlorero(c, FLOREROS[v]!),
 };
