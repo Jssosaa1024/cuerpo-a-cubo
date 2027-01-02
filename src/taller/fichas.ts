@@ -63,9 +63,11 @@ export abstract class RetoFichas implements RetoVivo {
     d = p.tactil ? 30 : 12; for (const i of puestas) { const q = this.ctx.mesa.enPixeles(this.fichas[i]!.pos), e = Math.hypot(q.x - p.x, q.y - p.y); if (e < d) { d = e; mejor = i; } }
     return mejor;
   }
+  /** Otros puntos donde soltar la ficha cuenta como soltarla en esa ranura. */
+  protected tambien(_v: THREE.Vector3, _i: number | null): THREE.Vector3[] { return []; }
   protected ranuraEn(x: number, y: number, i: number | null) {
     const m = this.ctx.mesa; let d = Math.max(36, this.alcance / m.unidad(m.distancia())), mejor: number | null = null;
-    this.ranuras().forEach((v, r) => { const q = m.enPixeles(v), e = Math.hypot(q.x - x, q.y - y); if (e < d && (i === null || this.acepta(i, r))) { d = e; mejor = r; } });
+    this.ranuras().forEach((v, r) => { const e = Math.min(...[v, ...this.tambien(v, i)].map((w) => { const q = m.enPixeles(w); return Math.hypot(q.x - x, q.y - y); })); if (e < d && (i === null || this.acepta(i, r))) { d = e; mejor = r; } });
     return mejor as number | null;
   }
   abajo(p: Punto) { this.candidata = this.busca(p); return this.candidata >= 0; }

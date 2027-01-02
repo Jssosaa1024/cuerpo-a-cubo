@@ -131,7 +131,7 @@ const resuelve = {
     const r = Ra.RUTAS[v], l = Ra.rampas(r).buenas[0], usadas = new Set(), ix = l.map((t) => { const i = r.tramos.findIndex((x, k) => String(x) === String(t) && !usadas.has(k)); usadas.add(i); return i; });
     // El segundo tramo se pone primero, y el primero se mete después por delante.
     aRanura(ix[1], 0); aRanura(ix[0], 0); assert.equal(T.reto().fichas[ix[1]].lugar, 1); deshaceYRehace();
-    for (const [k, i] of ix.entries()) { if (k < 2) continue; await espera(60); tecla('Escape'); noTermina(); if (k % 2) { pica(T.mesa.celdas[i]); pica(T.mesa.enPixeles(T.reto().ranuras()[k])); assert.equal(T.reto().fichas[i].lugar, k); } else aRanura(i, k); if (k === 3) await foto(`rampa-${v + 1}-medio`); }
+    for (const [k, i] of ix.entries()) { if (k < 2) continue; await espera(60); tecla('Escape'); noTermina(); if (k % 2) { pica(T.mesa.celdas[i]); pica(T.mesa.enPixeles(T.reto().ranuras()[k])); assert.equal(T.reto().fichas[i].lugar, k); } else { const q = T.reto().ranuras()[k].clone(), [x, y] = r.tramos[i]; q.x += x / 2; q.y += y / 2; const e = T.mesa.enPixeles(q); lleva(T.mesa.celdas[i], { x: e.x, y: e.y + 46 }); assert.equal(T.reto().fichas[i].lugar, k, 'soltado donde queda'); } if (k === 3) await foto(`rampa-${v + 1}-medio`); }
   },
   async banda(v) {
     const b = Ba.BANDAS[v], [s] = Ba.soluciones(b), usadas = new Set(), ix = s.map((m) => { const i = b.maquinas.findIndex((x, k) => Ba.nombre(x) === Ba.nombre(m) && !usadas.has(k)); usadas.add(i); return i; }), mal = [ix[1], ix[0], ...ix.slice(2)];

@@ -38,6 +38,8 @@ class RetoRampa extends RetoFichas {
   /** La fila como quedaría si se suelta aquí la ficha que va en el dedo. */
   private previa() { const l = this.fila(), a = this.arrastre; if (a && a.ranura !== null) l.splice(Math.min(a.ranura, l.length), 0, a.i); return l; }
   protected override lleva(i: number, r: number | null) { const l = this.fila().filter((j) => j !== i); if (r !== null) l.splice(Math.min(r, l.length), 0, i); this.fichas[i]!.lugar = null; l.forEach((j, k) => (this.fichas[j]!.lugar = k)); return true; }
+  /** También se puede soltar donde va a quedar: con su mitad adelante de la punta. */
+  protected tambien(v: THREE.Vector3, i: number | null) { const t = i === null ? null : this.r.tramos[i]; return t ? [new THREE.Vector3(v.x + t[0] / 2, v.y + t[1] / 2, 0)] : []; }
   ranuras() { const l = this.fila(); if (this.arrastre || this.elegida === null || this.fichas[this.elegida]!.lugar === null) return uniones(l.map((i) => this.r.tramos[i]!)).map(([x, y]) => new THREE.Vector3(x, y, 0)); return l.map((_, k) => { const [x, y] = uniones(l.slice(0, k).map((i) => this.r.tramos[i]!)).at(-1)!; return new THREE.Vector3(x, y, 0); }); }
   sitio(i: number): Sitio { const l = this.previa(), k = l.indexOf(i), [x, y] = final(l.slice(0, Math.max(0, k)).map((j) => this.r.tramos[j]!)), t = this.r.tramos[i]!; return { p: new THREE.Vector3(x + t[0] / 2, y + t[1] / 2, 0) }; }
   protected override rotulo(i: number) { const [a, s] = this.r.tramos[i]!; return this.fichas[i]!.lugar === null && this.arrastre?.i !== i ? { texto: `${a} y ${String(s).replace('-', '−')}` } : null; }
