@@ -23,16 +23,16 @@ export const cabe = (o: Obra, l: Puesto[], q: { m: Trio; p: Trio }) => dentro(o,
 export const completo = (o: Obra, l: Puesto[]) => l.every((q, i) => cabe(o, l.filter((_, j) => j !== i), q)) && muestras(o).every((s) => Math.abs(todos(o, l).reduce((v, q) => v + volumen(q.m, s), 0) - volumen(o.molde, s)) < 1e-6);
 /** Las maneras distintas de girar un bloque. */
 export const giros = (m: Trio): Trio[] => [...new Map([[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]].map((o) => { const t = o.map((i) => m[i]!) as unknown as Trio; return [String(t), t] as const; })).values()];
-/** Suelta un bloque en (x, z): cae hasta lo más alto que tenga debajo. */
-export function cae(o: Obra, l: Puesto[], t: number, m: Trio, x: Med, z: Med): Puesto | null {
-  const s = muestras(o)[0]!, q = { m, p: [x, [0, 0], z] as Trio }; let y: Med = [0, 0];
-  for (const r of todos(o, l)) if (pisa(q, r, s, [0, 2])) { const h = mas(r.p[1], r.m[1]); if (vale(h, s) > vale(y, s)) y = h; }
-  const n: Puesto = { t, m, p: [x, y, z] }; return cabe(o, l, n) ? n : null;
+/** Los sitios de un bloque en (x, z): apoyado en la base o encima de otro. También cabe debajo de uno que sobresale: un hueco que se ve se puede llenar. */
+export function apoyos(o: Obra, l: Puesto[], t: number, m: Trio, x: Med, z: Med): Puesto[] {
+  const s = muestras(o)[0]!, q = { m, p: [x, [0, 0], z] as Trio }, ys = new Map<string, Med>([['0,0', [0, 0]]]);
+  for (const r of todos(o, l)) if (pisa(q, r, s, [0, 2])) { const h = mas(r.p[1], r.m[1]); ys.set(String(h), h); }
+  return [...ys.values()].map((y): Puesto => ({ t, m, p: [x, y, z] })).filter((n) => cabe(o, l, n));
 }
 /** Todos los sitios donde puede caer: pegado a una pared del molde o al borde de otro bloque. */
 export function sitios(o: Obra, l: Puesto[], t: number, m: Trio): Puesto[] {
   const lineas = (e: 0 | 2) => { const r = new Map<string, Med>(); for (const v of [[0, 0] as Med, menos(o.molde[e], m[e]), ...todos(o, l).flatMap((q) => [q.p[e], mas(q.p[e], q.m[e]), menos(q.p[e], m[e]), menos(mas(q.p[e], q.m[e]), m[e])])]) r.set(String(v), v); return [...r.values()]; };
-  return lineas(0).flatMap((x) => lineas(2).flatMap((z) => { const q = cae(o, l, t, m, x, z); return q ? [q] : []; }));
+  return lineas(0).flatMap((x) => lineas(2).flatMap((z) => apoyos(o, l, t, m, x, z)));
 }
 /** Arma el molde llenando siempre el primer hueco. Devuelve hasta `tope` armados, y los juegos de bloques distintos. */
 export function soluciones(o: Obra, tope = 400) {

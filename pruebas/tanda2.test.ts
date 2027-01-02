@@ -73,3 +73,10 @@ test('Cubo de a + b: por volumen no hay otra mezcla de bloques', () => {
     ve(0, []); assert.equal(buenas.length, 1, `${o.nombre}: ${buenas.join(' | ')}`);
   }
 });
+test('Cubo de a + b: un hueco debajo de otro bloque también se puede llenar', () => {
+  for (const o of binomio.OBRAS) for (const l of binomio.soluciones(o, 30).armados) {
+    const puestas: binomio.Puesto[] = [], faltan = [...l].sort((a, b) => binomio.vale(b.p[1], binomio.muestras(o)[0]!) - binomio.vale(a.p[1], binomio.muestras(o)[0]!));
+    while (faltan.length) { const k = faltan.findIndex((q) => binomio.sitios(o, puestas, q.t, q.m).some((x) => String(x.p) === String(q.p))); assert.ok(k >= 0, o.nombre); puestas.push(faltan.splice(k, 1)[0]!); }
+    assert.ok(binomio.completo(o, puestas), o.nombre);
+  }
+});
