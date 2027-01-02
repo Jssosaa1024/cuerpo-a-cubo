@@ -11,7 +11,7 @@ class RetoBinomio implements RetoVivo {
   private o: Obra; private ctx: Contexto; private s: number[]; private puestas: Puesto[] = []; private giro: number[]; private tipo: number | null = null; private elegida = -1; private sobreI = -1; private cursor = 0;
   private bloques: Caja[] = []; private montones: Caja[]; private viva: Caja; private sombra: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; private marco = new THREE.Group(); private aristas: { m: THREE.Mesh; e: number; u: number; v: number }[] = []; private grises: Caja[] = [];
   private candidata: { t: number; i: number } | null = null; private arrastre: { t: number; m: Trio; en: THREE.Vector3; cae: Puesto | null; previa: string; sitios: Puesto[] } | null = null;
-  private movidas = 0; private quieto = 0; private fin = -1; private aviso = '';
+  private movidas = 0; private quieto = 0; private fin = -1; private aviso = ''; private recien = false;
   constructor(ctx: Contexto, o: Obra) {
     this.ctx = ctx; this.o = o; this.s = [...muestras(o)[0]!]; this.giro = o.tipos.map(() => 0); this.enBandeja = o.tipos.length;
     const t = this.talla(o.molde); this.caja = new THREE.Box3(new THREE.Vector3(-0.5, -0.3, -0.5), new THREE.Vector3(t[0]! + 0.5, t[1]! + 0.5, t[2]! + 0.5));
@@ -38,8 +38,9 @@ class RetoBinomio implements RetoVivo {
   private libre(i: number) { const q = this.puestas[i]!, s = muestras(this.o)[0]!, techo = vale(mas(q.p[1], q.m[1]), s); return !this.puestas.some((r) => r !== q && vale(r.p[1], s) > techo - 1e-6 && pisa(q, r, s, [0, 2])); }
   private cerca(l: Puesto[], x: number, y: number, tope: number) { let d = tope, n: Puesto | null = null; for (const q of l) { const c = this.ctx.mesa.enPixeles(this.centro(q)), e = Math.hypot(c.x - x, c.y - y); if (e < d) { d = e; n = q; } } return n; }
   private tope() { const m = this.ctx.mesa; return Math.max(64, (Math.min(...this.s) * 1.1) / m.unidad(m.distancia())); }
-  private hecha() { this.movidas++; this.aviso = ''; vibra(12); this.ctx.jugada(); }
+  private hecha() { this.recien = true; this.movidas++; this.aviso = ''; vibra(12); this.ctx.jugada(); }
   abajo(p: Punto) {
+    this.recien = false;
     this.quieto = 0; const t = this.monton(p); if (t >= 0) { this.candidata = this.hay(t) > 0 ? { t, i: -1 } : null; return !!this.candidata; }
     const i = this.puesta(p); this.candidata = i >= 0 ? { t: this.puestas[i]!.t, i } : null; return i >= 0;
   }
@@ -66,6 +67,7 @@ class RetoBinomio implements RetoVivo {
   sobre(p: Punto | null) { this.sobreI = p ? this.puesta(p) : -1; }
   private devuelve(i: number) { if (!this.puestas[i]) return; if (!this.libre(i)) { this.aviso = 'Ese bloque tiene otro encima. Quita primero el de arriba.'; this.ctx.refresca(); return; } this.puestas.splice(i, 1); this.elegida = -1; this.hecha(); }
   private gira() {
+    this.recien = false;
     const q = this.puestas[this.elegida];
     if (!q) { if (this.tipo === null) this.tipo = this.o.tipos.findIndex((_, t) => this.hay(t) > 0 && giros(this.o.tipos[t]!.m).length > 1); if (this.tipo >= 0) this.giro[this.tipo] = this.giro[this.tipo]! + 1; else this.tipo = null; this.cursor = -1; vibra(); this.ctx.refresca(); return; }
     if (!this.libre(this.elegida)) { this.aviso = 'Ese bloque tiene otro encima. Quita primero el de arriba.'; this.ctx.refresca(); return; }
@@ -79,6 +81,7 @@ class RetoBinomio implements RetoVivo {
   }
   private opciones() { return this.tipo !== null && this.hay(this.tipo) > 0 ? sitios(this.o, this.puestas, this.tipo, this.forma(this.tipo)) : []; }
   tecla(k: string) {
+    this.recien = false;
     if (/^[1-4]$/.test(k) && this.o.tipos[+k - 1]) { this.tipo = +k - 1; this.elegida = -1; this.cursor = -1; this.ctx.refresca(); return true; }
     if (k === 'r') { this.gira(); return true; } if (k === 'Delete' || k === 'Backspace') { this.devuelve(this.elegida >= 0 ? this.elegida : this.puestas.length - 1); return true; }
     if (k === 'Escape') { this.elegida = -1; this.tipo = null; this.ctx.refresca(); return true; }
@@ -97,7 +100,7 @@ class RetoBinomio implements RetoVivo {
     const n = this.puestas.length, s = this.s, V = this.talla(this.o.molde).reduce((a, b) => a * b, 1), falta = V - todos(this.o, this.puestas).reduce((v, q) => v + this.talla(q.m).reduce((a, b) => a * b, 1), 0), nada = this.o.tipos.every((_, t) => this.hay(t) <= 0);
     if (!n) return { texto: this.o.fijos ? 'El cubo de lado a ya tiene un cubo gris de lado b. Llena lo que falta con los bloques de la bodega.' : this.o.numeros ? `Llena el cubo de lado ${s[0]! + s[1]!} sin dejar huecos. Sobran bloques.` : 'Llena el molde sin dejar huecos. Las medidas a y b cambian de largo, así que no sirve contarlas.' };
     if (nada) return { texto: 'Ya no quedan bloques y todavía hay huecos. Cambia alguno de lugar.', alerta: true };
-    if (this.tipo !== null && this.elegida < 0 && this.hay(this.tipo) > 0 && !this.arrastre && !this.opciones().length) return { texto: `Ese bloque no cabe así. Gíralo o prueba otro.` };
+    if (this.tipo !== null && this.elegida < 0 && this.hay(this.tipo) > 0 && !this.arrastre && !this.recien && !this.opciones().length) return { texto: `Ese bloque no cabe así. Gíralo o prueba otro.` };
     return { texto: this.o.numeros ? `Van ${Math.round(V - falta)} de ${Math.round(V)} cubitos.` : `${n === 1 ? 'Va 1 bloque' : `Van ${n} bloques`}. Mira qué hueco queda y qué medidas tiene.` };
   }
   completo() { return !this.arrastre && completo(this.o, this.puestas); }
