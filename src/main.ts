@@ -91,6 +91,8 @@ function abre(f: FichaReto, v: number) {
   reto = f.crea(ctx, v); mesa.escena.add(reto.grupo); mesa.sombras(f.id !== 'sombra');
   inicial = reto.foto(); historia = new Historia(inicial);
   pinta(); acomoda(); mesa.encuadra(reto.caja, reto.mirada); acomoda(); mesa.actualiza(0, true);
+  // Detrás de la hoja de ayuda el reto está en pausa: que las piezas ya se vean en su sitio.
+  for (let i = 0; i < 12; i++) reto.actualiza(0.05);
   const vistas = lee('taller-ayuda'), k = `${f.id}/${v}`, primera = !vistas[f.id], nueva = !!f.novedad?.(v) && !vistas[k];
   if (primera || nueva) { vistas[f.id] = vistas[k] = 1; escribe('taller-ayuda', vistas); ayuda(primera, !primera); }
 }
